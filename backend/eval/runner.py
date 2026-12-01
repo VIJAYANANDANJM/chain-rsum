@@ -25,6 +25,7 @@ from app.engines import ENGINES, make_engine
 from app.llm.base import LLMError
 from app.llm.factory import make_llm
 from app.llm.meter import metered
+from app.llm.retry import set_quota_wait
 from app.trace import Trace
 
 from .datasets import load_dataset
@@ -87,6 +88,7 @@ def print_summary(summary: dict) -> None:
 
 def run(args) -> int:
     s = get_settings()
+    set_quota_wait(args.quota_wait_hours * 3600)
     llm = make_llm(args.provider, args.model)
     engines = args.engines.split(",")
     for e in engines:
@@ -189,6 +191,8 @@ def main() -> int:
     ap.add_argument("--provider")
     ap.add_argument("--model")
     ap.add_argument("--run-id")
+    ap.add_argument("--quota-wait-hours", type=float, default=6.0,
+                    help="max hours one request may wait for a daily quota to refill (0 = stop)")
     return run(ap.parse_args())
 
 
