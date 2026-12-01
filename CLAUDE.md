@@ -23,6 +23,10 @@ backend/
   app/prompts/           *.txt templates (${var}); rsum_memory/rsum_response = paper Tables 1-2,
                          context_only = Table B.12, style_chat = optional short-reply system msg
   app/engines/           base.py (MemoryEngine, Retrieval, Reply), rsum.py, baselines.py (context_only)
+  app/memory/            models.py (Category, Node), store.py (MemoryStore: append-only chains per profile,
+                         tables categories/nodes/engine_state), embedder.py (category_text, best_match)
+  app/pipeline/          config.py (ChainRsumConfig γ/K/T_max), categorizer.py (P_cat + γ-merge),
+                         updater.py (P_m + rule-based delta), writer.py (write_session = W1-W8)
   app/llm/               provider abstraction
     base.py              LLMClient / EmbedClient protocols, ChatResult, LLMError, cosine
     openai_compat.py     generic OpenAI-style client (groq.py, ollama.py subclass it)
@@ -41,7 +45,7 @@ backend/
   tests/
 data/                    git-ignored: sqlite db, datasets, runs
 ```
-Planned (build plan §3): `app/memory/` (store), `app/engines/chainrsum.py`, `app/pipeline/`, `app/main.py`, LoCoMo loader, BERTScore/LLM judge, `frontend/`, Dockerfiles.
+Planned (build plan §3): `app/engines/chainrsum.py` + read path (`pipeline/searcher.py`, `judge.py`, `context.py`), `app/main.py`, LoCoMo loader, BERTScore/LLM judge, `frontend/`, Dockerfiles.
 Raw datasets live in `data/raw/{msc,carecall,locomo}/` (download URLs in each loader's docstring).
 
 ## Commands (run from `backend/`, venv at repo root `.venv`)
@@ -49,6 +53,8 @@ Raw datasets live in `data/raw/{msc,carecall,locomo}/` (download URLs in each lo
 - Tests: `../.venv/Scripts/python -m pytest -q`
 - Provider check: `../.venv/Scripts/python -m scripts.check_providers` (`--list` for live models)
 - Demo scenario: `../.venv/Scripts/python -m scripts.demo_scenario --engines rsum,context_only [--style chat]`
+- Write path demo: `../.venv/Scripts/python -m scripts.write_demo [--dataset carecall --index 0] [--gamma 0.64]`
+- γ calibration (embeddings only): `../.venv/Scripts/python -m scripts.calibrate_gamma`
 - Benchmark: `../.venv/Scripts/python -m eval.runner --dataset msc --session 5 --n 20 --engines rsum,context_only [--style chat] [--max-targets K] [--run-id ID]` (same run id resumes)
 - Set `PYTHONIOENCODING=utf-8` on Windows when piping output (emoji in model replies).
 - Backend API / frontend / Docker: not built yet (Phase 4).
@@ -61,6 +67,7 @@ The chat/decision provider+model is selectable per request (`make_llm(provider, 
 
 ## Conventions
 - All LLM calls go through `make_llm()` → `CachedLLM.chat(..., purpose=...)`; temperature 0 for decisions and generation.
+- Write path: facts are assigned to an existing category by exact name, else merged if cosine(name+example facts) >= γ, else a new chain. Nodes are only ever appended (`MemoryStore.append` assigns version); categories without new facts get no node.
 - Decision calls use `chat_json` (JSON mode, retry once restating schema, then caller's safe fallback). Read-path judge calls (P_sel, P_suf, P_nbr) must use `judge_json` so they are logged.
 - Prompts live verbatim in `app/prompts/*.txt` (spec §6; Rsum Tables 1–2), never inline in code; placeholders `${name}`.
 - Engines: `write(session)` after a session, `respond(context)` per user turn; all LLM calls pass `purpose=` for metering; final response call goes through `MemoryEngine._response_messages()` so the response style is identical across engines.
@@ -77,13 +84,14 @@ The chat/decision provider+model is selectable per request (`make_llm(provider, 
 
 ## Known issues
 - Gemini lists models that 404 for new users (e.g. `gemini-2.5-flash`); first `gemini-3.8-flash` call can take ~45 s (cold start). Check with `check_providers` before trusting a model.
-- `gemini-embedding-001` cosine scores are compressed (unrelated texts ≈ 0.67, related ≈ 0.69). Spec's γ=0.5 would merge everything; γ must be tuned in Phase 2 (embed name + description).
+- `gemini-embedding-001` cosine scores are compressed: same-topic category pairs 0.61–0.75, different-topic 0.56–0.67. Spec's γ=0.5 merges everything (50% pair accuracy); default γ=0.64 (88%). Overlap remains, so P_cat's "reuse existing category" instruction is the first line of defence; re-tune in the Phase 6 sweep.
 - gpt-oss with the verbatim paper prompts writes ~200-word Markdown replies vs ~24-word MSC references, roughly halving F1/BLEU; `--style chat` fixes length. Paper numbers came from gpt-3.5-turbo-0301.
 - Health/Work preset: with gpt-oss-120b, Rsum's rewritten memory kept "analyst ... promoted to manager", so Rsum answers question B correctly (2 short sessions don't trigger overwrite loss). Plan expected Rsum to fail B — open question for the user.
 - Groq free tier: 1000 requests/day and 8000 tokens/min per model; a 20-dialog MSC run takes ~1 h.
 - Only Python 3.13 installed locally; code targets ≥3.11 (Docker image will be 3.11).
 
 ## Status
-- Phase 0: done (`chore/phase0-setup`). Phase 1 (Rsum baseline, datasets, runner): branch `feat/phase1-rsum-baseline`.
+- Phase 0: done (`chore/phase0-setup`). Phase 1 (Rsum baseline, datasets, runner): branch `feat/phase1-rsum-baseline`; 20-dialog MSC benchmark (paper + chat style) running.
 - Datasets verified 2026-12-01: MSC, CareCall (English), LoCoMo all downloaded to data/raw.
-- Next: Phase 2 — memory store (SQLite tables for categories/nodes), categorizer with γ-merge (tune γ for Gemini embeddings), per-chain P_m, versioned append, write trace.
+- Phase 2 (store + write path): coded and unit-tested on `feat/phase2-memory-store` (worktree `../chain-rsum-phase2` while the Phase 1 benchmark runs). Pending: live `scripts.write_demo` on Health/Work and one CareCall dialogue (needs Groq quota).
+- Next: Phase 3 — read path (P_sel, anchor, P_nbr expansion, P_suf, shared-node fallback, dedupe), ChainRsumEngine, ablation flags.
