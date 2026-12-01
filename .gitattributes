@@ -1,0 +1,7 @@
+# Normalise line endings (shell scripts / Dockerfiles must stay LF for Linux containers)
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.pdf binary
+*.db binary
