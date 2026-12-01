@@ -44,6 +44,7 @@ Planned (per build plan §3): `app/memory/`, `app/engines/{rsum,chainrsum,baseli
 `.env` at repo root (git-ignored; `.env.example` lists names). Current verified choice:
 `LLM_PROVIDER=groq`, `LLM_MODEL=openai/gpt-oss-120b`, `EMBED_PROVIDER=gemini`, `EMBED_MODEL=gemini-embedding-001` (3072-d).
 `gemini-3.8-flash` also works (candidate eval judge, different from generator). Never hard-code model ids in engine code; empty model = auto-pick from live list.
+The chat/decision provider+model is selectable per request (`make_llm(provider, model)`; UI dropdown in Phase 4, plan §4). The embedding model is NOT user-selectable: one fixed model for all vectors (re-embed everything if it changes).
 
 ## Conventions
 - All LLM calls go through `make_llm()` → `CachedLLM.chat(..., purpose=...)`; temperature 0 for decisions and generation.
@@ -61,7 +62,6 @@ Planned (per build plan §3): `app/memory/`, `app/engines/{rsum,chainrsum,baseli
 ## Known issues
 - Gemini lists models that 404 for new users (e.g. `gemini-2.5-flash`); first `gemini-3.8-flash` call can take ~45 s (cold start). Check with `check_providers` before trusting a model.
 - `gemini-embedding-001` cosine scores are compressed (unrelated texts ≈ 0.67, related ≈ 0.69). Spec's γ=0.5 would merge everything; γ must be tuned in Phase 2 (embed name + description).
-- Repo lives in OneDrive: `.env`, `.venv` and `data/` get synced. Plan recommends moving the working copy to e.g. `C:\dev\chain-rsum`.
 - Only Python 3.13 installed locally; code targets ≥3.11 (Docker image will be 3.11).
 
 ## Status
