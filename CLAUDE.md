@@ -17,6 +17,12 @@ bidirectional, self-reflective retrieval). Plus a web UI (chat, Compare, Memory 
 backend/
   app/config.py          pydantic-settings, reads ../.env
   app/db.py              SQLite helper; tables llm_cache, embed_cache, judge_log
+  app/dialogue.py        Turn/Session (speakers "user"/"assistant"), render_turns, approx_tokens
+  app/trace.py           Trace: structured events for UI + eval logs
+  app/presets.py         demo presets (health_work = spec §7)
+  app/prompts/           *.txt templates (${var}); rsum_memory/rsum_response = paper Tables 1-2,
+                         context_only = Table B.12, style_chat = optional short-reply system msg
+  app/engines/           base.py (MemoryEngine, Retrieval, Reply), rsum.py, baselines.py (context_only)
   app/llm/               provider abstraction
     base.py              LLMClient / EmbedClient protocols, ChatResult, LLMError, cosine
     openai_compat.py     generic OpenAI-style client (groq.py, ollama.py subclass it)
@@ -28,17 +34,24 @@ backend/
     json_utils.py        parse_json (fences, <think>), chat_json: retry once -> fallback
     judge_log.py         judge_json(): every P_sel/P_suf/P_nbr call logged to judge_log
     factory.py           make_llm / make_embedder; models checked against live lists
-  scripts/check_providers.py
+  scripts/check_providers.py, scripts/demo_scenario.py
+  eval/datasets/         msc.py, carecall.py -> DialogueSample(past_sessions, current, targets())
+  eval/metrics.py        F1, BLEU-1/2 (x100)
+  eval/runner.py         resumable runs -> data/runs/<run_id>/{config.json,predictions.jsonl,memories.jsonl,summary.json}
   tests/
 data/                    git-ignored: sqlite db, datasets, runs
 ```
-Planned (per build plan §3): `app/memory/`, `app/engines/{rsum,chainrsum,baselines}.py`, `app/pipeline/`, `app/prompts/*.txt`, `app/trace.py`, `app/main.py`, `eval/`, `frontend/`, Dockerfiles.
+Planned (build plan §3): `app/memory/` (store), `app/engines/chainrsum.py`, `app/pipeline/`, `app/main.py`, LoCoMo loader, BERTScore/LLM judge, `frontend/`, Dockerfiles.
+Raw datasets live in `data/raw/{msc,carecall,locomo}/` (download URLs in each loader's docstring).
 
 ## Commands (run from `backend/`, venv at repo root `.venv`)
 - Install: `python -m venv ../.venv && ../.venv/Scripts/pip install -r requirements.txt`
 - Tests: `../.venv/Scripts/python -m pytest -q`
 - Provider check: `../.venv/Scripts/python -m scripts.check_providers` (`--list` for live models)
-- Backend / frontend / eval / Docker: not built yet (Phase 4/5).
+- Demo scenario: `../.venv/Scripts/python -m scripts.demo_scenario --engines rsum,context_only [--style chat]`
+- Benchmark: `../.venv/Scripts/python -m eval.runner --dataset msc --session 5 --n 20 --engines rsum,context_only [--style chat] [--max-targets K] [--run-id ID]` (same run id resumes)
+- Set `PYTHONIOENCODING=utf-8` on Windows when piping output (emoji in model replies).
+- Backend API / frontend / Docker: not built yet (Phase 4).
 
 ## Configuration
 `.env` at repo root (git-ignored; `.env.example` lists names). Current verified choice:
@@ -49,7 +62,10 @@ The chat/decision provider+model is selectable per request (`make_llm(provider, 
 ## Conventions
 - All LLM calls go through `make_llm()` → `CachedLLM.chat(..., purpose=...)`; temperature 0 for decisions and generation.
 - Decision calls use `chat_json` (JSON mode, retry once restating schema, then caller's safe fallback). Read-path judge calls (P_sel, P_suf, P_nbr) must use `judge_json` so they are logged.
-- Prompts will live verbatim in `app/prompts/*.txt` (spec §6; Rsum Tables 1–2), not inline in code.
+- Prompts live verbatim in `app/prompts/*.txt` (spec §6; Rsum Tables 1–2), never inline in code; placeholders `${name}`.
+- Engines: `write(session)` after a session, `respond(context)` per user turn; all LLM calls pass `purpose=` for metering; final response call goes through `MemoryEngine._response_messages()` so the response style is identical across engines.
+- Eval protocol: evaluation session = session 5; past sessions 1–4 written to memory first. MSC: Speaker 1 = user, Speaker 2 = assistant, only Speaker 2 turns are targets (paper scored both speakers). CareCall: system = assistant.
+- Response style: `paper` (default, verbatim prompts) vs `chat` (adds prompts/style_chat.txt as a system message to every engine). Always report which one.
 - Secrets: never print, log, commit, or send keys to the browser. Error messages must not include URLs/headers with keys.
 - Git: feature branches (`chore/…`, `feat/…`), commit per feature, no direct commits to `main`.
 
@@ -62,8 +78,12 @@ The chat/decision provider+model is selectable per request (`make_llm(provider, 
 ## Known issues
 - Gemini lists models that 404 for new users (e.g. `gemini-2.5-flash`); first `gemini-3.8-flash` call can take ~45 s (cold start). Check with `check_providers` before trusting a model.
 - `gemini-embedding-001` cosine scores are compressed (unrelated texts ≈ 0.67, related ≈ 0.69). Spec's γ=0.5 would merge everything; γ must be tuned in Phase 2 (embed name + description).
+- gpt-oss with the verbatim paper prompts writes ~200-word Markdown replies vs ~24-word MSC references, roughly halving F1/BLEU; `--style chat` fixes length. Paper numbers came from gpt-3.5-turbo-0301.
+- Health/Work preset: with gpt-oss-120b, Rsum's rewritten memory kept "analyst ... promoted to manager", so Rsum answers question B correctly (2 short sessions don't trigger overwrite loss). Plan expected Rsum to fail B — open question for the user.
+- Groq free tier: 1000 requests/day and 8000 tokens/min per model; a 20-dialog MSC run takes ~1 h.
 - Only Python 3.13 installed locally; code targets ≥3.11 (Docker image will be 3.11).
 
 ## Status
-- Phase 0 (setup, provider adapters, check_providers): done on branch `chore/phase0-setup`.
-- Next: Phase 1 — verify dataset availability (MSC, CareCall, LoCoMo), then `RsumEngine` with paper prompts and a headless 20-dialog MSC run.
+- Phase 0: done (`chore/phase0-setup`). Phase 1 (Rsum baseline, datasets, runner): branch `feat/phase1-rsum-baseline`.
+- Datasets verified 2026-12-01: MSC, CareCall (English), LoCoMo all downloaded to data/raw.
+- Next: Phase 2 — memory store (SQLite tables for categories/nodes), categorizer with γ-merge (tune γ for Gemini embeddings), per-chain P_m, versioned append, write trace.
