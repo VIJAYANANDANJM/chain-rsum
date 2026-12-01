@@ -21,9 +21,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from app.config import get_settings
-from app.engines import ENGINES, make_engine
+from app.engines import make_engine, parse_engine_name
 from app.llm.base import LLMError
-from app.llm.factory import make_llm
+from app.llm.factory import make_embedder, make_llm
 from app.llm.meter import metered
 from app.trace import Trace
 
@@ -90,8 +90,14 @@ def run(args) -> int:
     llm = make_llm(args.provider, args.model)
     engines = args.engines.split(",")
     for e in engines:
-        if e not in ENGINES:
-            raise SystemExit(f"unknown engine {e!r}; available: {sorted(ENGINES)}")
+        try:
+            parse_engine_name(e)
+        except ValueError as err:
+            raise SystemExit(str(err)) from None
+
+    # One shared embedder (and judge-log run id) for all ChainRsum engine instances.
+    needs_emb = any(parse_engine_name(e)[0] == "chainrsum" for e in engines)
+    emb = make_embedder() if needs_emb else None
 
     run_id = args.run_id or (f"{args.dataset}-s{args.session}-n{args.n}-{args.style}-"
                              f"{llm.model.replace('/', '_')}")
@@ -105,6 +111,7 @@ def run(args) -> int:
             "max_targets": args.max_targets, "engines": engines, "style": args.style,
             "provider": llm.provider, "model": llm.model,
             "reasoning_effort": s.llm_reasoning_effort, "temperature": 0.0,
+            "embed_model": emb.model if emb else None,
             "git_commit": _git_commit(),
             "started_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         }, indent=2), encoding="utf-8")
@@ -129,7 +136,8 @@ def run(args) -> int:
                 todo = [t for t in targets if (eng_name, sample.id, t.turn_idx) not in done]
                 if not todo:
                     continue
-                engine = make_engine(eng_name, llm, style=args.style)
+                kw = {"embedder": emb, "run_id": run_id} if eng_name.startswith("chainrsum") else {}
+                engine = make_engine(eng_name, llm, style=args.style, **kw)
                 try:
                     with metered() as wm:
                         for sess in sample.past_sessions:
@@ -183,7 +191,8 @@ def main() -> int:
     ap.add_argument("--session", type=int, default=5)
     ap.add_argument("--n", type=int, default=20, help="number of dialogues")
     ap.add_argument("--max-targets", type=int, default=0, help="cap targets per dialogue (0 = all)")
-    ap.add_argument("--engines", default="rsum")
+    ap.add_argument("--engines", default="rsum",
+                    help="comma list: rsum, context_only, chainrsum, chainrsum:V4 ...")
     ap.add_argument("--style", default="paper", choices=["paper", "chat"],
                     help="paper = verbatim paper prompts; chat = add a short-reply system message")
     ap.add_argument("--provider")
