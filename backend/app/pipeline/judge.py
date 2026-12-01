@@ -1,0 +1,93 @@
+"""Read-path LLM decisions: P_sel (R3), P_suf (R7), P_nbr (R5).
+
+All three go through `judge_json`, so every call is logged to `judge_log`
+(future local-judge distillation). Fallbacks (spec §8.4):
+  P_sel malformed -> ALL categories (fail open: better extra memory than none;
+                     a real [] from the model still means "no memory needed")
+  P_suf malformed -> not sufficient
+  P_nbr malformed -> don't add
+"""
+from __future__ import annotations
+
+from ..llm.judge_log import judge_json
+from ..memory.models import Category, Node
+from ..prompts import render
+
+
+def _bool(v) -> bool:
+    if isinstance(v, bool):
+        return v
+    if isinstance(v, str) and v.strip().lower() in ("true", "yes"):
+        return True
+    if isinstance(v, str) and v.strip().lower() in ("false", "no"):
+        return False
+    raise ValueError(f"expected boolean, got {v!r}")
+
+
+def render_categories(categories: list[Category]) -> str:
+    return "\n" + "\n".join(f"- {c.name}: {c.description}" for c in categories)
+
+
+def node_label(n: Node) -> str:
+    return f"[{n.category} v{n.version}, session {n.session_id}]"
+
+
+def render_nodes(nodes: list[Node]) -> str:
+    if not nodes:
+        return "(empty)"
+    return "\n".join(f"{node_label(n)} {n.text}" for n in nodes)
+
+
+def select_categories(llm, db, query: str, categories: list[Category], run_id=None):
+    """Returns (selected names in the store's spelling, JsonResult)."""
+    names = {c.name.lower(): c.name for c in categories}
+
+    def validate(x):
+        if isinstance(x, dict):
+            lists = [v for v in x.values() if isinstance(v, list)]
+            if len(lists) != 1:
+                raise ValueError("expected a JSON list of category names")
+            x = lists[0]
+        if not isinstance(x, list) or not all(isinstance(i, str) for i in x):
+            raise ValueError("expected a JSON list of category names")
+        out = []
+        for i in x:
+            n = names.get(i.strip().lower())
+            if n and n not in out:
+                out.append(n)
+        return out
+
+    msgs = [{"role": "user", "content": render("P_sel", categories=render_categories(categories),
+                                                query=query)}]
+    res = judge_json(llm, db, prompt_name="P_sel", messages=msgs,
+                     inputs={"query": query, "categories": [c.name for c in categories]},
+                     validate=validate, fallback=[c.name for c in categories],
+                     schema_hint='["Category", ...] or []', run_id=run_id)
+    return res.value, res
+
+
+def is_sufficient(llm, db, query: str, memory: list[Node], run_id=None):
+    def validate(x):
+        return {"sufficient": _bool(x["sufficient"]), "missing": str(x.get("missing") or "")}
+
+    msgs = [{"role": "user", "content": render("P_suf", memory=render_nodes(memory), query=query)}]
+    res = judge_json(llm, db, prompt_name="P_suf", messages=msgs,
+                     inputs={"query": query, "memory": [n.node_id for n in memory]},
+                     validate=validate, fallback={"sufficient": False, "missing": ""},
+                     schema_hint='{"sufficient": true|false, "missing": "..."}', run_id=run_id)
+    return res.value, res
+
+
+def neighbour_helps(llm, db, query: str, memory: list[Node], candidate: Node, run_id=None):
+    def validate(x):
+        return {"add": _bool(x["add"]), "reason": str(x.get("reason") or "")}
+
+    msgs = [{"role": "user", "content": render("P_nbr", memory=render_nodes(memory),
+                                                node=f"{node_label(candidate)} {candidate.text}",
+                                                query=query)}]
+    res = judge_json(llm, db, prompt_name="P_nbr", messages=msgs,
+                     inputs={"query": query, "memory": [n.node_id for n in memory],
+                             "candidate": candidate.node_id},
+                     validate=validate, fallback={"add": False, "reason": "fallback"},
+                     schema_hint='{"add": true|false, "reason": "..."}', run_id=run_id)
+    return res.value, res

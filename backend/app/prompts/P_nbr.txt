@@ -1,0 +1,5 @@
+You have the memory below. Would adding the candidate memory node help answer the user's message?
+Reply with JSON: {"add": true|false, "reason": "short reason"}.
+[Current memory] ${memory}
+[Candidate node] ${node}
+[User message] ${query}

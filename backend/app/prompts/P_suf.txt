@@ -1,0 +1,4 @@
+Using ONLY the memory below, can you fully answer the user's message?
+Reply with JSON: {"sufficient": true|false, "missing": "what is missing, or empty"}.
+[Memory, in chronological order] ${memory}
+[User message] ${query}
