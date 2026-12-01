@@ -1,0 +1,63 @@
+"""Application settings, read from environment variables and the repo-root .env file.
+
+API keys live only here (server side). They are never logged, returned by the API,
+or written to the database.
+"""
+from __future__ import annotations
+
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic import Field, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+BACKEND_DIR = Path(__file__).resolve().parents[1]
+REPO_ROOT = BACKEND_DIR.parent
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=(REPO_ROOT / ".env", BACKEND_DIR / ".env"),
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    # --- Chat / decision model --------------------------------------------
+    # provider: groq | gemini | ollama | openai_compat
+    llm_provider: str = "groq"
+    # Empty = pick automatically from the provider's live model list.
+    llm_model: str = ""
+
+    # --- Embeddings ---------------------------------------------------------
+    # provider: gemini | local | ollama | openai_compat
+    embed_provider: str = "gemini"
+    embed_model: str = ""  # empty = pick from live list (gemini) or default local model
+
+    # --- Provider credentials / endpoints ---------------------------------
+    groq_api_key: SecretStr = SecretStr("")
+    google_api_key: SecretStr = SecretStr("")
+    openai_compat_base_url: str = ""
+    openai_compat_api_key: SecretStr = SecretStr("")
+    ollama_base_url: str = "http://localhost:11434/v1"
+
+    # --- Rate limits (requests per minute, per provider) ------------------
+    groq_rpm: int = 30
+    gemini_rpm: int = 10
+    ollama_rpm: int = 0  # 0 = unlimited
+    openai_compat_rpm: int = 60
+    max_retries: int = 4
+    request_timeout_s: float = 60.0
+
+    # --- Storage ----------------------------------------------------------
+    data_dir: Path = Field(default=REPO_ROOT / "data")
+    db_path: Path | None = None  # default: <data_dir>/chainrsum.db
+    llm_cache: bool = True
+
+    @property
+    def database_path(self) -> Path:
+        return self.db_path or (self.data_dir / "chainrsum.db")
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

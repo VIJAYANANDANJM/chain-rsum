@@ -1,0 +1,3 @@
+# Optional: offline embeddings (EMBED_PROVIDER=local). Large download (torch).
+-r requirements.txt
+sentence-transformers>=3.0

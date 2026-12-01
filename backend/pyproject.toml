@@ -1,0 +1,10 @@
+[project]
+name = "chainrsum-backend"
+version = "0.1.0"
+description = "ChainRsum and Rsum long-term dialogue memory engines"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+markers = ["live: calls real provider APIs (deselect with -m 'not live')"]
