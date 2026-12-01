@@ -1,0 +1,12 @@
+You are an advanced AI memory manager. You will receive a finished dialogue session and
+a list of existing memory categories. Your goal is to extract the key facts about the user
+and the bot and assign each fact to a category.
+Follow these steps:
+1. Read the session and extract durable facts (preferences, health, work, relationships, events, plans).
+2. Ignore small talk and facts that general knowledge already covers.
+3. Assign each fact to an EXISTING category if it fits. Propose a new category only if none fits.
+4. Output a JSON array: [{"category": "...", "speaker": "user|bot", "fact": "..."}].
+[Existing categories] ${categories}
+[Session] ${session}
+Output: [JSON]
+Example: [{"category":"Health","speaker":"user","fact":"became vegetarian last month"}]
