@@ -22,11 +22,14 @@ backend/
   app/presets.py         demo presets (health_work = spec §7)
   app/prompts/           *.txt templates (${var}); rsum_memory/rsum_response = paper Tables 1-2,
                          context_only = Table B.12, style_chat = optional short-reply system msg
-  app/engines/           base.py (MemoryEngine, Retrieval, Reply), rsum.py, baselines.py (context_only)
+  app/engines/           base.py (MemoryEngine, Retrieval, Reply), rsum.py, baselines.py (context_only),
+                         chainrsum.py (ChainRsumEngine); make_engine("chainrsum:V4") selects a variant
   app/memory/            models.py (Category, Node), store.py (MemoryStore: append-only chains per profile,
                          tables categories/nodes/engine_state), embedder.py (category_text, best_match)
-  app/pipeline/          config.py (ChainRsumConfig γ/K/T_max), categorizer.py (P_cat + γ-merge),
-                         updater.py (P_m + rule-based delta), writer.py (write_session = W1-W8)
+  app/pipeline/          config.py (ChainRsumConfig + VARIANTS V1..V11), categorizer.py (P_cat + γ-merge),
+                         updater.py (P_m + rule-based delta), writer.py (write_session = W1-W8),
+                         judge.py (P_sel/P_suf/P_nbr via judge_json), searcher.py (search = R2-R7),
+                         context.py (dedupe R8, render_memory, build_prompt P_r)
   app/llm/               provider abstraction
     base.py              LLMClient / EmbedClient protocols, ChatResult, LLMError, cosine
     openai_compat.py     generic OpenAI-style client (groq.py, ollama.py subclass it)
@@ -45,17 +48,17 @@ backend/
   tests/
 data/                    git-ignored: sqlite db, datasets, runs
 ```
-Planned (build plan §3): `app/engines/chainrsum.py` + read path (`pipeline/searcher.py`, `judge.py`, `context.py`), `app/main.py`, LoCoMo loader, BERTScore/LLM judge, `frontend/`, Dockerfiles.
+Planned (build plan §3): `app/main.py` (FastAPI + SSE), BM25 baseline, LoCoMo loader, BERTScore/LLM judge, `frontend/`, Dockerfiles.
 Raw datasets live in `data/raw/{msc,carecall,locomo}/` (download URLs in each loader's docstring).
 
 ## Commands (run from `backend/`, venv at repo root `.venv`)
 - Install: `python -m venv ../.venv && ../.venv/Scripts/pip install -r requirements.txt`
 - Tests: `../.venv/Scripts/python -m pytest -q`
 - Provider check: `../.venv/Scripts/python -m scripts.check_providers` (`--list` for live models)
-- Demo scenario: `../.venv/Scripts/python -m scripts.demo_scenario --engines rsum,context_only [--style chat]`
+- Demo scenario: `../.venv/Scripts/python -m scripts.demo_scenario --engines rsum,chainrsum[,context_only] [--style chat]` (prints read trace)
 - Write path demo: `../.venv/Scripts/python -m scripts.write_demo [--dataset carecall --index 0] [--gamma 0.64]`
 - γ calibration (embeddings only): `../.venv/Scripts/python -m scripts.calibrate_gamma`
-- Benchmark: `../.venv/Scripts/python -m eval.runner --dataset msc --session 5 --n 20 --engines rsum,context_only [--style chat] [--max-targets K] [--run-id ID]` (same run id resumes)
+- Benchmark: `../.venv/Scripts/python -m eval.runner --dataset msc --session 5 --n 20 --engines rsum,chainrsum,chainrsum:V4 [--style chat] [--max-targets K] [--run-id ID]` (same run id resumes)
 - Set `PYTHONIOENCODING=utf-8` on Windows when piping output (emoji in model replies).
 - Backend API / frontend / Docker: not built yet (Phase 4).
 
@@ -68,6 +71,9 @@ The chat/decision provider+model is selectable per request (`make_llm(provider, 
 ## Conventions
 - All LLM calls go through `make_llm()` → `CachedLLM.chat(..., purpose=...)`; temperature 0 for decisions and generation.
 - Write path: facts are assigned to an existing category by exact name, else merged if cosine(name+example facts) >= γ, else a new chain. Nodes are only ever appended (`MemoryStore.append` assigns version); categories without new facts get no node.
+- Read path: P_sel ([] = no memory) -> cosine anchor per selected chain -> loop {P_suf; if NO expand neighbours (P_nbr per candidate); if chains exhausted follow shared_with} -> dedupe -> P_r with only retrieved nodes. Stop reasons: sufficient, exhausted, t_max, fixed_k, anchor_only, no_categories, no_memory. Fallbacks: P_sel -> all categories, P_suf -> NO, P_nbr -> don't add.
+- Variants (spec §9.4): V1 latest_all, V2 all_nodes, V4 newest_selected, V6 anchor only, V7 older-only expansion, V8 no shared jump, V9 = full (default), V10 no dedupe, V11 fixed k=3 instead of P_suf. V0 = engine `rsum`.
+- Trace events (read): categories_selected, anchor{score}, sufficiency{step, sufficient, missing}, expand{node_id, via, added, reason}, shared_jump, stop_reason, dedupe, memory_injected, response.
 - Decision calls use `chat_json` (JSON mode, retry once restating schema, then caller's safe fallback). Read-path judge calls (P_sel, P_suf, P_nbr) must use `judge_json` so they are logged.
 - Prompts live verbatim in `app/prompts/*.txt` (spec §6; Rsum Tables 1–2), never inline in code; placeholders `${name}`.
 - Engines: `write(session)` after a session, `respond(context)` per user turn; all LLM calls pass `purpose=` for metering; final response call goes through `MemoryEngine._response_messages()` so the response style is identical across engines.
@@ -94,4 +100,6 @@ The chat/decision provider+model is selectable per request (`make_llm(provider, 
 - Phase 0: done (`chore/phase0-setup`). Phase 1 (Rsum baseline, datasets, runner): branch `feat/phase1-rsum-baseline`; 20-dialog MSC benchmark (paper + chat style) running.
 - Datasets verified 2026-12-01: MSC, CareCall (English), LoCoMo all downloaded to data/raw.
 - Phase 2 (store + write path): coded and unit-tested on `feat/phase2-memory-store` (worktree `../chain-rsum-phase2` while the Phase 1 benchmark runs). Pending: live `scripts.write_demo` on Health/Work and one CareCall dialogue (needs Groq quota).
-- Next: Phase 3 — read path (P_sel, anchor, P_nbr expansion, P_suf, shared-node fallback, dedupe), ChainRsumEngine, ablation flags.
+- Phase 3 (read path, ChainRsumEngine, variants): coded and unit-tested (70 tests) on `feat/phase3-read-path` (same worktree). Pending: live Health/Work A/B/C with ChainRsum vs Rsum and a small ablation smoke run.
+- Neighbour judgements are one P_nbr call per candidate (verbatim prompt); batching (plan §3.1) is a possible optimisation if quota is tight.
+- Next: Phase 4 — FastAPI + SSE, accounts, web UI, Docker.
