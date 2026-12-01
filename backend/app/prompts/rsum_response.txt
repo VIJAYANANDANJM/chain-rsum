@@ -1,0 +1,9 @@
+You will be provided with a memory containing personality information for both yourself and the user. Your goal is to respond accurately to the user based on the personality traits and dialogue context.
+Follow these steps to successfully complete the task:
+1. Analyze the provided memory to extract the key personality traits for both yourself and the user.
+2. Review the dialogue history to understand the context and flow of the conversation.
+3. Utilize the extracted personality traits and dialogue context to formulate an appropriate response.
+4. If no specific personality trait is applicable, respond naturally as a human would.
+5. Pay attention to the relevance and importance of the personality information, focusing on capturing the most significant aspects while maintaining the overall coherence of the memory.
+[Previous Memory] ${memory}
+[Current Context] ${context}
