@@ -93,13 +93,13 @@ The chat/decision provider+model is selectable per request (`make_llm(provider, 
 - `gemini-embedding-001` cosine scores are compressed: same-topic category pairs 0.61–0.75, different-topic 0.56–0.67. Spec's γ=0.5 merges everything (50% pair accuracy); default γ=0.64 (88%). Overlap remains, so P_cat's "reuse existing category" instruction is the first line of defence; re-tune in the Phase 6 sweep.
 - gpt-oss with the verbatim paper prompts writes ~200-word Markdown replies vs ~24-word MSC references, roughly halving F1/BLEU; `--style chat` fixes length. Paper numbers came from gpt-3.5-turbo-0301.
 - Health/Work preset: with gpt-oss-120b, Rsum's rewritten memory kept "analyst ... promoted to manager", so Rsum answers question B correctly (2 short sessions don't trigger overwrite loss). Plan expected Rsum to fail B — open question for the user.
-- Groq free tier: 1000 requests/day and 8000 tokens/min per model; a 20-dialog MSC run takes ~1 h.
+- Groq free tier per model: 1000 requests/day, 8000 tokens/min and **200k tokens/day** (≈100-130 replies/day). Daily-cap 429s are detected (`LLMError.daily`); the runner waits up to `--quota-wait-hours`, the app should fail fast.
 - Only Python 3.13 installed locally; code targets ≥3.11 (Docker image will be 3.11).
 
 ## Status
-- Phase 0: done (`chore/phase0-setup`). Phase 1 (Rsum baseline, datasets, runner): branch `feat/phase1-rsum-baseline`; 20-dialog MSC benchmark (paper + chat style) running.
-- Datasets verified 2026-12-01: MSC, CareCall (English), LoCoMo all downloaded to data/raw.
-- Phase 2 (store + write path): coded and unit-tested on `feat/phase2-memory-store` (worktree `../chain-rsum-phase2` while the Phase 1 benchmark runs). Pending: live `scripts.write_demo` on Health/Work and one CareCall dialogue (needs Groq quota).
-- Phase 3 (read path, ChainRsumEngine, variants): coded and unit-tested (70 tests) on `feat/phase3-read-path` (same worktree). Pending: live Health/Work A/B/C with ChainRsum vs Rsum and a small ablation smoke run.
+- Phase order (plan updated 2026-12-01): 0 setup, 1 Rsum, 2 write path, 3 read path, 4 web app + Docker, 5 eval harness (build only), 6 demo polish, **7 all metric/benchmark runs + analysis + report**. Build everything first; phases 0-6 are verified by unit tests and functional checks only.
+- Done: Phase 0 (`chore/phase0-setup`), Phase 1 (`feat/phase1-rsum-baseline`), Phase 2 (`feat/phase2-memory-store`), Phase 3 (`feat/phase3-read-path`, 72 tests). Branches are stacked; worktree `../chain-rsum-phase2` holds phase2/3.
+- Pending functional live checks (Groq): `scripts.write_demo` on Health/Work + 1 CareCall dialogue; `scripts.demo_scenario --engines rsum,chainrsum` (A/B/C).
+- Kept for Phase 7: pilot benchmark `data/runs/msc-s5-n10-paper-openai_gpt-oss-120b/` (9 dialogs, paper style; Rsum F1 9.29 vs context-only 8.42, difference not significant). Resume with `eval.runner --n 10 --style paper`; chat-style run not started.
 - Neighbour judgements are one P_nbr call per candidate (verbatim prompt); batching (plan §3.1) is a possible optimisation if quota is tight.
-- Next: Phase 4 — FastAPI + SSE, accounts, web UI, Docker.
+- Next: Phase 4 (FastAPI + SSE, accounts, web UI, Docker) — only when the user says to start it.
