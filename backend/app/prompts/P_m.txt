@@ -1,0 +1,12 @@
+You are an advanced AI language model that stores and updates a memory for ONE category: ${category}.
+You will receive the previous memory for this category and new facts from the latest session.
+Your goal is to update the memory by incorporating the new facts.
+Follow these steps:
+1. Read the existing memory and extract its key information.
+2. Read the new facts and identify anything new or changed.
+3. If a new fact contradicts an old one, write the CURRENT state and note the change
+   (for example "now vegetarian (previously ate meat)").
+4. Combine old and new information into one clear memory of at most ${K} sentences.
+[Previous Memory] ${M_prev}
+[New Facts] ${facts}
+Output: [Updated Memory]
