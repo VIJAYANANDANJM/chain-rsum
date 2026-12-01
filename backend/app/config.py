@@ -27,6 +27,9 @@ class Settings(BaseSettings):
     llm_provider: str = "groq"
     # Empty = pick automatically from the provider's live model list.
     llm_model: str = ""
+    # Optional "reasoning_effort" for reasoning models on OpenAI-style APIs
+    # (gpt-oss on Groq: low|medium|high). Empty = provider default.
+    llm_reasoning_effort: str = ""
 
     # --- Embeddings ---------------------------------------------------------
     # provider: gemini | local | ollama | openai_compat
@@ -40,11 +43,15 @@ class Settings(BaseSettings):
     openai_compat_api_key: SecretStr = SecretStr("")
     ollama_base_url: str = "http://localhost:11434/v1"
 
-    # --- Rate limits (requests per minute, per provider) ------------------
+    # --- Rate limits per provider+model (0 = unlimited) --------------------
+    # Groq free tier (2026-12): 30 RPM, 8000 tokens/min, 1000 requests/day per model.
     groq_rpm: int = 30
+    groq_tpm: int = 8000
     gemini_rpm: int = 10
-    ollama_rpm: int = 0  # 0 = unlimited
+    gemini_tpm: int = 0
+    ollama_rpm: int = 0
     openai_compat_rpm: int = 60
+    openai_compat_tpm: int = 0
     max_retries: int = 4
     request_timeout_s: float = 60.0
 

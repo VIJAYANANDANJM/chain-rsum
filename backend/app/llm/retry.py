@@ -24,28 +24,38 @@ RETRYABLE_STATUS = {408, 409, 425, 429, 500, 502, 503, 504}
 
 
 class RateLimiter:
-    def __init__(self, rpm: int, clock: Callable[[], float] = time.monotonic,
+    """Sliding 60-second window over requests (rpm) and estimated tokens (tpm).
+
+    0 disables a limit. A single request larger than tpm is allowed once the
+    window is empty, so it can never block forever.
+    """
+
+    def __init__(self, rpm: int, tpm: int = 0, clock: Callable[[], float] = time.monotonic,
                  sleep: Callable[[float], None] = time.sleep):
         self.rpm = rpm
+        self.tpm = tpm
         self._clock = clock
         self._sleep = sleep
-        self._stamps: deque[float] = deque()
+        self._stamps: deque[tuple[float, int]] = deque()  # (time, tokens)
         self._lock = threading.Lock()
 
-    def acquire(self) -> float:
-        """Block until a request slot is free. Returns seconds waited."""
-        if self.rpm <= 0:
+    def acquire(self, tokens: int = 0) -> float:
+        """Block until a request (with ~`tokens` tokens) fits. Returns seconds waited."""
+        if self.rpm <= 0 and self.tpm <= 0:
             return 0.0
         waited = 0.0
         while True:
             with self._lock:
                 now = self._clock()
-                while self._stamps and now - self._stamps[0] >= 60.0:
+                while self._stamps and now - self._stamps[0][0] >= 60.0:
                     self._stamps.popleft()
-                if len(self._stamps) < self.rpm:
-                    self._stamps.append(now)
+                used = sum(t for _, t in self._stamps)
+                rpm_ok = self.rpm <= 0 or len(self._stamps) < self.rpm
+                tpm_ok = self.tpm <= 0 or not self._stamps or used + tokens <= self.tpm
+                if rpm_ok and tpm_ok:
+                    self._stamps.append((now, tokens))
                     return waited
-                wait = 60.0 - (now - self._stamps[0]) + 0.05
+                wait = 60.0 - (now - self._stamps[0][0]) + 0.05
             self._sleep(wait)
             waited += wait
 
@@ -54,12 +64,19 @@ _limiters: dict[str, RateLimiter] = {}
 _limiters_lock = threading.Lock()
 
 
-def limiter_for(provider: str, rpm: int) -> RateLimiter:
+def limiter_for(key: str, rpm: int, tpm: int = 0) -> RateLimiter:
+    """One shared limiter per key (provider, or provider/model when limits are per model)."""
     with _limiters_lock:
-        lim = _limiters.get(provider)
-        if lim is None or lim.rpm != rpm:
-            lim = _limiters[provider] = RateLimiter(rpm)
+        lim = _limiters.get(key)
+        if lim is None or lim.rpm != rpm or lim.tpm != tpm:
+            lim = _limiters[key] = RateLimiter(rpm, tpm)
         return lim
+
+
+def estimate_tokens(messages: list[dict], max_tokens: int | None) -> int:
+    """Rough pre-call token estimate (~4 chars/token) used only for TPM pacing."""
+    chars = sum(len(str(m.get("content", ""))) for m in messages)
+    return chars // 4 + (max_tokens or 600)
 
 
 def _retry_after_seconds(resp: httpx.Response) -> float | None:
@@ -79,6 +96,7 @@ def request_with_retry(
     *,
     limiter: RateLimiter | None,
     max_retries: int = 4,
+    tokens: int = 0,
     **kwargs,
 ) -> httpx.Response:
     """Send a request; retry transient failures. Raises LLMError on final failure.
@@ -88,7 +106,7 @@ def request_with_retry(
     attempt = 0
     while True:
         if limiter:
-            limiter.acquire()
+            limiter.acquire(tokens)
         try:
             resp = client.request(method, url, **kwargs)
         except httpx.HTTPError as e:

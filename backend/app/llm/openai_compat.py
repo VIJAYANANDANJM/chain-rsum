@@ -5,13 +5,14 @@ or vLLM / LM Studio server also works through this class unchanged.
 """
 from __future__ import annotations
 
+import json
 import time
 
 import httpx
 import numpy as np
 
 from .base import ChatResult, LLMError, Message
-from .retry import RateLimiter, request_with_retry
+from .retry import RateLimiter, estimate_tokens, request_with_retry
 
 
 class OpenAICompatClient:
@@ -19,13 +20,15 @@ class OpenAICompatClient:
 
     def __init__(self, base_url: str, api_key: str, model: str, *,
                  limiter: RateLimiter | None = None, timeout_s: float = 60.0,
-                 max_retries: int = 4):
+                 max_retries: int = 4, extra_params: dict | None = None):
         if not base_url:
             raise ValueError(f"{self.provider}: base_url is not configured")
         self.base_url = base_url.rstrip("/")
         self.model = model
         self._limiter = limiter
         self._max_retries = max_retries
+        # Provider-specific request fields, e.g. {"reasoning_effort": "low"}.
+        self.extra_params = dict(extra_params or {})
         headers = {"Content-Type": "application/json"}
         if api_key:
             headers["Authorization"] = f"Bearer {api_key}"
@@ -51,11 +54,13 @@ class OpenAICompatClient:
             payload["max_tokens"] = max_tokens
         if json_mode:
             payload["response_format"] = {"type": "json_object"}
+        payload.update(self.extra_params)
 
         t0 = time.perf_counter()
         resp = request_with_retry(self._http, "POST", f"{self.base_url}/chat/completions",
                                   json=payload, limiter=self._limiter,
-                                  max_retries=self._max_retries)
+                                  max_retries=self._max_retries,
+                                  tokens=estimate_tokens(payload["messages"], max_tokens))
         latency = time.perf_counter() - t0
         data = resp.json()
         try:
@@ -69,6 +74,11 @@ class OpenAICompatClient:
             completion_tokens=int(usage.get("completion_tokens") or 0),
             latency_s=latency, raw=data,
         )
+
+    @property
+    def cache_tag(self) -> str:
+        """Extra request settings that change outputs; part of the cache key."""
+        return json.dumps(self.extra_params, sort_keys=True) if self.extra_params else ""
 
     # ---------------------------------------------------------------- models
     def list_models(self) -> list[str]:
