@@ -11,7 +11,7 @@ import httpx
 import numpy as np
 
 from .base import ChatResult, LLMError, Message
-from .retry import RateLimiter, request_with_retry
+from .retry import RateLimiter, estimate_tokens, request_with_retry
 
 GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
 
@@ -88,7 +88,8 @@ class GeminiClient(_GeminiBase):
         resp = request_with_retry(self._http, "POST",
                                   f"{GEMINI_BASE_URL}/models/{self.model}:generateContent",
                                   json=payload, limiter=self._limiter,
-                                  max_retries=self._max_retries)
+                                  max_retries=self._max_retries,
+                                  tokens=estimate_tokens(messages, max_tokens))
         latency = time.perf_counter() - t0
         data = resp.json()
 

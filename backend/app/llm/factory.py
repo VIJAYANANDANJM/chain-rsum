@@ -53,21 +53,34 @@ def resolve_model(requested: str, live: list[str], prefs: list[str], kind: str) 
     raise ModelNotAvailable(f"no {kind} model configured and the live list is empty")
 
 
+def _limits(provider: str, s: Settings) -> tuple[int, int]:
+    return {
+        "groq": (s.groq_rpm, s.groq_tpm),
+        "gemini": (s.gemini_rpm, s.gemini_tpm),
+        "ollama": (s.ollama_rpm, 0),
+        "openai_compat": (s.openai_compat_rpm, s.openai_compat_tpm),
+    }.get(provider, (0, 0))
+
+
+def _attach_limiter(client, provider: str, s: Settings) -> None:
+    """Free-tier limits are per model, so limiters are keyed by provider/model."""
+    rpm, tpm = _limits(provider, s)
+    client._limiter = limiter_for(f"{provider}/{client.model}", rpm, tpm)
+
+
 def _raw_chat_client(provider: str, model: str, s: Settings):
     kw = dict(timeout_s=s.request_timeout_s, max_retries=s.max_retries)
+    extra = {"reasoning_effort": s.llm_reasoning_effort} if s.llm_reasoning_effort else None
     if provider == "groq":
-        return GroqClient(s.groq_api_key.get_secret_value(), model,
-                          limiter=limiter_for("groq", s.groq_rpm), **kw)
+        return GroqClient(s.groq_api_key.get_secret_value(), model, extra_params=extra, **kw)
     if provider == "gemini":
-        return GeminiClient(s.google_api_key.get_secret_value(), model,
-                            limiter=limiter_for("gemini", s.gemini_rpm), **kw)
+        return GeminiClient(s.google_api_key.get_secret_value(), model, **kw)
     if provider == "ollama":
-        return OllamaClient(s.ollama_base_url, model,
-                            limiter=limiter_for("ollama", s.ollama_rpm), **kw)
+        return OllamaClient(s.ollama_base_url, model, **kw)
     if provider == "openai_compat":
         return OpenAICompatClient(s.openai_compat_base_url,
                                   s.openai_compat_api_key.get_secret_value(), model,
-                                  limiter=limiter_for("openai_compat", s.openai_compat_rpm), **kw)
+                                  extra_params=extra, **kw)
     raise ValueError(f"unknown LLM provider {provider!r}; expected one of {PROVIDERS}")
 
 
@@ -83,6 +96,7 @@ def make_llm(provider: str | None = None, model: str | None = None, *,
     if verify or not requested:
         live = client.list_models()
         client.model = resolve_model(requested, live, CHAT_PREFERENCES.get(provider, []), "chat")
+    _attach_limiter(client, provider, s)
     return CachedLLM(client, db if db is not None else get_db(), enabled=s.llm_cache)
 
 
@@ -96,15 +110,16 @@ def make_embedder(provider: str | None = None, model: str | None = None, *,
         client = LocalEmbedClient(requested)
     elif provider == "gemini":
         client = GeminiEmbedClient(s.google_api_key.get_secret_value(), requested or "?",
-                                   limiter=limiter_for("gemini", s.gemini_rpm),
                                    timeout_s=s.request_timeout_s, max_retries=s.max_retries)
         if verify or not requested:
             client.model = resolve_model(requested, client.list_models(),
                                          EMBED_PREFERENCES["gemini"], "embedding")
+        _attach_limiter(client, "gemini", s)
     elif provider in ("ollama", "openai_compat"):
         if not requested:
             raise ModelNotAvailable(f"EMBED_MODEL must be set for {provider}")
         client = _raw_chat_client(provider, requested, s)  # same class exposes .embed()
+        _attach_limiter(client, provider, s)
     else:
         raise ValueError(f"unknown embedding provider {provider!r}")
     return CachedEmbedder(client, db if db is not None else get_db(), enabled=s.llm_cache)

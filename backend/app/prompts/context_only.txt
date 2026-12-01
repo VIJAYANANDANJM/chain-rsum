@@ -1,0 +1,4 @@
+You are an advanced AI language model capable of engaging in personality-based conversations.
+Respond to the user based on the provided dialogue context. Craft a response that is natural and conversational.
+Dialog context: ${dialog}
+The response to user is:

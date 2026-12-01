@@ -159,3 +159,23 @@ def test_resolve_model():
 def test_chat_result_defaults():
     r = ChatResult(text="x", provider="p", model="m")
     assert r.prompt_tokens == 0 and not r.cached
+
+
+def test_rate_limiter_tpm_window():
+    t = [0.0]
+
+    def sleep(d):
+        t[0] += d
+
+    lim = RateLimiter(0, tpm=1000, clock=lambda: t[0], sleep=sleep)
+    assert lim.acquire(600) == 0
+    assert lim.acquire(600) == pytest.approx(60.05)   # 1200 > 1000 -> wait for window
+    assert lim.acquire(5000) == pytest.approx(60.05)  # oversized request runs once window is empty
+
+
+def test_cache_key_includes_cache_tag(db):
+    a, b = FakeLLM(["x"]), FakeLLM(["y"])
+    b.cache_tag = '{"reasoning_effort": "low"}'
+    CachedLLM(a, db).chat([{"role": "user", "content": "same"}])
+    r = CachedLLM(b, db).chat([{"role": "user", "content": "same"}])
+    assert r.text == "y" and not r.cached

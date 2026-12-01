@@ -43,7 +43,8 @@ class CachedLLM:
     def chat(self, messages: list[Message], temperature: float = 0.0,
              json_mode: bool = False, max_tokens: int | None = None,
              purpose: str = "", use_cache: bool = True) -> ChatResult:
-        key = _hash(self.provider, self.model, messages, temperature, json_mode, max_tokens)
+        key = _hash(self.provider, self.model, getattr(self.inner, "cache_tag", ""),
+                    messages, temperature, json_mode, max_tokens)
         if self.enabled and use_cache:
             row = self.db.query_one(
                 "SELECT response, prompt_tokens, completion_tokens FROM llm_cache WHERE key=?",
