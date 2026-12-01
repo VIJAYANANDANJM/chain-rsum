@@ -1,18 +1,56 @@
-"""ChainRsum hyperparameters (spec §8.2). Read-path ablation flags are added in Phase 3."""
+"""ChainRsum hyperparameters (spec §8.2) and read-path ablation variants (spec §9.4)."""
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 
 
-@dataclass
+@dataclass(frozen=True)
 class ChainRsumConfig:
+    # ---- write side ------------------------------------------------------
     # Category-merge threshold. Spec starts at 0.5, but gemini-embedding-001 scores are
     # compressed: calibration (scripts/calibrate_gamma.py, 2026-12-01) gave 50% pair
     # accuracy at 0.5 vs 88% at 0.64. Re-tune with the γ sweep in Phase 6.
     gamma: float = 0.64
-    K: int = 6                 # per-chain sentence cap for P_m
-    t_max: int = 6             # max expansion steps per query (Phase 3)
-    anchors_per_chain: int = 1  # Phase 3
+    K: int = 6                  # per-chain sentence cap for P_m
+
+    # ---- read side (defaults = full ChainRsum, variant V9) ----------------
+    # mode: "search"          select categories -> anchor -> expand/sufficiency loop
+    #       "newest_selected" select categories -> newest node of each (no loop)   [V4]
+    #       "latest_all"      newest node of every chain, no selection             [V1]
+    #       "all_nodes"       every node of every chain, no selection              [V2]
+    mode: str = "search"
+    expand: str = "both"        # "none" [V6] | "older" (one direction) [V7] | "both"
+    sufficiency: bool = True    # False -> stop at fixed_k nodes instead of P_suf [V11]
+    fixed_k: int = 3
+    shared_fallback: bool = True  # jump via shared_with when chains are exhausted [V9 vs V8]
+    dedupe: bool = True         # remove repeated sentences across retrieved nodes [V10]
+    t_max: int = 6              # max expansion steps per query
+    anchors_per_chain: int = 1
 
     def to_dict(self) -> dict:
         return asdict(self)
+
+
+FULL = ChainRsumConfig()
+
+# Priority variants from the build plan (V0 = RsumEngine, not a ChainRsum config).
+VARIANTS: dict[str, ChainRsumConfig] = {
+    "V1": replace(FULL, mode="latest_all"),
+    "V2": replace(FULL, mode="all_nodes"),
+    "V4": replace(FULL, mode="newest_selected"),
+    "V6": replace(FULL, expand="none", sufficiency=False, fixed_k=1, shared_fallback=False),
+    "V7": replace(FULL, expand="older", shared_fallback=False),
+    "V8": replace(FULL, shared_fallback=False),
+    "V9": FULL,
+    "V10": replace(FULL, dedupe=False),
+    "V11": replace(FULL, sufficiency=False),
+}
+
+
+def variant(name: str | None) -> ChainRsumConfig:
+    if not name:
+        return FULL
+    try:
+        return VARIANTS[name.upper()]
+    except KeyError:
+        raise ValueError(f"unknown variant {name!r}; available: {sorted(VARIANTS)}") from None

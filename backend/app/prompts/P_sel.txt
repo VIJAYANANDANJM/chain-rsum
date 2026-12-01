@@ -1,0 +1,5 @@
+Given the user's message and the memory categories below, list the categories that contain
+information needed to answer. Return [] if no stored memory is needed.
+[Categories] ${categories}
+[User message] ${query}
+Output: JSON list of category names.
