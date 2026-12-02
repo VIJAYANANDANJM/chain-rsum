@@ -63,17 +63,21 @@ def chat_json(
     purpose: str = "",
     temperature: float = 0.0,
     max_tokens: int | None = None,
+    json_mode: bool = True,
 ) -> JsonResult:
     """Call `llm` in JSON mode with retry-once-then-fallback.
 
     `validate(parsed)` must return the cleaned value or raise (ValueError, KeyError,
     TypeError) if the shape is wrong.
+
+    `json_mode=False` for prompts whose answer is a JSON *array* (P_sel, P_cat):
+    OpenAI-style JSON mode (Groq) only accepts objects and rejects arrays with HTTP 400.
     """
     convo = list(messages)
     raw, last_err = "", ""
     for attempt in (1, 2):
         try:
-            r = llm.chat(convo, temperature=temperature, json_mode=True,
+            r = llm.chat(convo, temperature=temperature, json_mode=json_mode,
                          max_tokens=max_tokens, purpose=purpose)
             raw = r.text
             return JsonResult(validate(parse_json(raw)), True, attempt, raw)

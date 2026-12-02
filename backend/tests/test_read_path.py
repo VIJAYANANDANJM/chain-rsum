@@ -289,3 +289,17 @@ def test_make_engine_variant_spec():
     assert eng.cfg.mode == "newest_selected" and eng.variant == "V4"
     with pytest.raises(ValueError):
         make_engine("rsum:V4", None)
+
+
+def test_array_prompts_do_not_use_json_mode():
+    """Groq's JSON mode rejects arrays (HTTP 400), so P_sel/P_cat must not use it."""
+    seen = {}
+
+    class Spy(JudgeLLM):
+        def chat(self, messages, temperature=0.0, json_mode=False, max_tokens=None, purpose=""):
+            r = super().chat(messages, temperature, json_mode, max_tokens, purpose)
+            seen.setdefault(self.kinds[-1], set()).add(json_mode)
+            return r
+
+    run(QB, judge=Spy())
+    assert seen["P_sel"] == {False} and seen["P_suf"] == {True} and seen["P_nbr"] == {True}

@@ -65,7 +65,8 @@ def extract_facts(llm, session: Session, categories: list[Category]) -> JsonResu
     prompt = render("P_cat", categories=render_categories(categories),
                     session=render_turns(session.turns))
     return chat_json(llm, [{"role": "user", "content": prompt}], validate=validate_facts,
-                     fallback=[], schema_hint=PCAT_SCHEMA, purpose="P_cat")
+                     fallback=[], schema_hint=PCAT_SCHEMA, purpose="P_cat",
+                     json_mode=False)  # P_cat asks for an array; JSON mode rejects arrays
 
 
 def assign_categories(facts: list[Fact], store: MemoryStore, embedder, gamma: float,

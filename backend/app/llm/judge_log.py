@@ -31,11 +31,11 @@ def log_judge_call(db: Database, *, prompt_name: str, messages: list[Message],
 def judge_json(llm, db: Database | None, *, prompt_name: str, messages: list[Message],
                inputs: dict, validate: Callable[[Any], Any], fallback: Any,
                schema_hint: str, run_id: str | None = None,
-               profile: str | None = None) -> JsonResult:
+               profile: str | None = None, json_mode: bool = True) -> JsonResult:
     if prompt_name not in JUDGE_PROMPTS:
         raise ValueError(f"unknown judge prompt {prompt_name!r}")
     res = chat_json(llm, messages, validate=validate, fallback=fallback,
-                    schema_hint=schema_hint, purpose=prompt_name)
+                    schema_hint=schema_hint, purpose=prompt_name, json_mode=json_mode)
     if db is not None:
         log_judge_call(db, prompt_name=prompt_name, messages=messages, inputs=inputs,
                        provider=llm.provider, model=llm.model, result=res, run_id=run_id,

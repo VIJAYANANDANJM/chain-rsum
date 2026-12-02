@@ -62,7 +62,8 @@ def select_categories(llm, db, query: str, categories: list[Category], run_id=No
     res = judge_json(llm, db, prompt_name="P_sel", messages=msgs,
                      inputs={"query": query, "categories": [c.name for c in categories]},
                      validate=validate, fallback=[c.name for c in categories],
-                     schema_hint='["Category", ...] or []', run_id=run_id, profile=profile)
+                     schema_hint='["Category", ...] or []', run_id=run_id, profile=profile,
+                     json_mode=False)  # answer is an array; JSON mode rejects arrays
     return res.value, res
 
 
