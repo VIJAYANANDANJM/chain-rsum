@@ -7,9 +7,15 @@ Long-term dialogue memory for LLM chatbots. This repo implements and compares tw
 
 The app has two modes:
 - **Live**: ChainRsum as a real assistant. Your chats are in the sidebar; what matters is remembered across chats (memory is saved automatically when you switch chats or after 30 minutes idle).
-- **Lab**: research view. Compare Rsum and ChainRsum side by side, load the Health/Work demo, end sessions explicitly and inspect the retrieval trace and the versioned chains. Lab uses separate sandbox memory.
+- **Lab**: research view. Compare Rsum and ChainRsum side by side, load demo presets, end sessions explicitly and inspect the retrieval trace, the versioned (and hierarchical) chains, the write log and stats. Lab uses separate sandbox memory. **Evaluation** runs benchmarks from the browser.
 
-> Status: **Phase 4c** (full web UI + Docker). Remaining: dynamic hierarchical categories (4d), evaluation harness (5), demo polish (6), experiments (7). See `CLAUDE.md` for the current state.
+![Lab: Compare with the retrieval trace](docs/images/lab-compare-trace.png)
+*Lab, Health/Work demo: Rsum injects its whole summary (288 tokens) into every reply; ChainRsum selects only the relevant chain, and nothing for small talk.*
+
+![Lab: Chains tab after a topic split](docs/images/lab-chains-split.png)
+*Lab, CareCall demo: the Health chain filled up and was split into subtopics; ChainRsum reads only the subtopic a question needs.*
+
+> Status: **Phase 6 done** (demo polish). Remaining: experiments and report (Phase 7). See `CLAUDE.md` for the current state and `docs/DEMO.md` for the demo guide.
 
 ## Requirements
 - Python 3.11+ (Docker image uses 3.11)
@@ -101,18 +107,17 @@ Ready when you see `Local: http://localhost:5173/`. The first start can take abo
      current version, when it was saved and which chat it came from; *Show earlier versions* reveals the history.
      **Export my data** downloads your chats and memory as JSON; **Delete my memory** wipes it (chats stay).
 3. **Lab mode** (toggle at the top of the sidebar):
-   - Click **Load demo: Health / Work**. This writes two sessions into both Rsum and ChainRsum (about 30 s).
+   - Open **Load a demo** and pick a preset: *Health / Work* (spec §7), *Job history* (facts that change three
+     times) or *Care calls* (real CareCall data, a topic splits into subtopics; needs the dataset). The preset's
+     sessions are written into both Rsum and ChainRsum (15 s – 2 min).
    - Click the suggested questions. **Compare** shows Rsum and ChainRsum side by side.
    - The Inspector on the right: **Trace** (how ChainRsum searched memory for the selected reply), **Chains**
      (versioned memory), **Rsum** (the paper's single summary and what it overwrote), **Writes** (what each
      End session extracted and stored) and **Stats** (memory tokens, LLM calls, latency per engine).
    - **Cached replay** (header switch) answers only from saved responses, so a rehearsed demo works even
-     when the free API limit is reached.
+     when the free API limit is reached. `python -m scripts.warm_demo` (in `backend/`) pre-fills the cache for
+     all presets; see `docs/DEMO.md`.
    - **End session** writes the current chat to memory; **Next session** starts a new one.
-
-> Known issue (fix approved, not yet implemented; see `docs/design/2026-12-02_retrieval-and-hierarchy-update.md`):
-> on the demo question *"What should I cook tonight?"*, ChainRsum can still pick the older "eats meat" memory
-> and suggest meat. Rsum answers it correctly.
 
 ### Stopping and resetting
 - Stop either server with **Ctrl + C** in its terminal.
@@ -151,6 +156,7 @@ Results go to `data/runs/<id>/` (`summary.md`, `summary.json`, `predictions.csv`
 cd backend
 python -m scripts.demo_scenario --engines rsum,chainrsum --style chat   # spec §7 example (A/B/C)
 python -m scripts.write_demo                                            # write path trace + chains
+python -m scripts.warm_demo [--check]                                   # warm / verify the demo cache
 python -m eval.runner --dataset msc --n 10 --engines rsum,chainrsum     # benchmark (Phase 7)
 ```
 Runs are saved in `data/runs/<run_id>/` and resume automatically when re-run with the same `--run-id`.

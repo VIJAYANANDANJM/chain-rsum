@@ -22,7 +22,7 @@ backend/
   app/db.py              SQLite helper (process-wide write lock, shared :memory:); tables llm_cache, embed_cache, judge_log
   app/dialogue.py        Turn/Session (speakers "user"/"assistant"), render_turns, approx_tokens
   app/trace.py           Trace: structured events for UI + eval logs
-  app/presets.py         demo presets (health_work = spec §7)
+  app/presets.py         demo presets: health_work (spec §7), job_history, carecall_health (lazy, needs dataset)
   app/prompts/           *.txt templates (${var}); rsum_memory/rsum_response = paper Tables 1-2,
                          context_only = Table B.12, style_chat = optional short-reply system msg
   app/engines/           base.py (MemoryEngine, Retrieval, Reply), rsum.py, baselines.py (context_only),
@@ -50,7 +50,8 @@ backend/
                          chats.py (ChatService: Live/Lab chats, streaming send/Compare, auto memory write, presets)
   app/api/               routes.py (all /api routes), deps.py (current_user, SSE encoding, error mapping)
   app/main.py            create_app() + idle sweeper; `uvicorn app.main:app`
-  scripts/check_providers.py, demo_scenario.py, write_demo.py, calibrate_gamma.py
+  scripts/check_providers.py, demo_scenario.py, write_demo.py, calibrate_gamma.py, generate_probes.py,
+                         warm_demo.py (runs every Lab preset + questions via ChatService to warm the cache; --check)
   eval/datasets/         msc.py, carecall.py (response task: DialogueSample.targets());
                          locomo.py, probes.py (QA task: QASample/QAItem, NOT_MENTIONED for unanswerable)
   eval/probes/           specs.py (hand-written facts + gold answers), changing_facts_v1.json (40 convs, DRAFT
@@ -87,6 +88,9 @@ Raw datasets live in `data/raw/{msc,carecall,locomo}/` (download URLs in each lo
 - Benchmark (Phase 7 only): `../.venv/Scripts/python -m eval.runner --dataset {msc,carecall,locomo,probes} --n N --engines rsum,chainrsum,chainrsum:V9-SPEC,bm25 [--max-questions Q] [--style chat] [--run-id ID] [--dry-run]` (same run id resumes; `--dry-run` = cost estimate, no API).
 - Judge (Phase 7): `../.venv/Scripts/python -m eval.judge --run-id ID --mode {single,pairwise,qa,audit} [--a chainrsum --b rsum]`; report: `python -m eval.report --run-id ID`.
 - Probe set: `python -m scripts.generate_probes [--only p07 --force | --recheck]`.
+- Demo cache: `python -m scripts.warm_demo [--presets id,...] [--check] [--keep]` (temporary `warmup-*` user, deleted
+  afterwards; `--keep` + `--delete-user NAME` to inspect). Guide: `docs/DEMO.md`.
+- PowerShell 5.1 drops `--` for npm: start Vite with `npx vite --port 5173` (not `npm run dev -- --port`).
 - Set `PYTHONIOENCODING=utf-8` on Windows when piping output (emoji in model replies).
 - Web app: `cd backend && ../.venv/Scripts/python -m uvicorn app.main:app --reload --port 8000` + `cd frontend && npm run dev` (http://localhost:5173, proxies /api). Frontend checks: `npx tsc -b && npx eslint src && npm run build`.
 - Docker: `docker compose up --build` → http://localhost:3000 (nginx serves the app, proxies /api to `backend:8000` with buffering off for SSE; data in `./data` → `/data`, override `CHAINRSUM_DATA` / `CHAINRSUM_PORT`). Validate with `docker compose config --quiet`.
@@ -106,6 +110,8 @@ The chat/decision provider+model is selectable per request (`make_llm(provider, 
 - Trace events (read): categories_selected, anchor{score}, sufficiency{step, sufficient, missing}, expand{node_id, via, added, reason}, shared_jump, stop_reason, dedupe, memory_injected, response.
 - JSON mode: P_sel and P_cat answer with JSON arrays, which Groq's JSON mode rejects (HTTP 400), so they run with `json_mode=False` (tolerant parser + retry); P_suf/P_nbr use JSON mode.
 - Cached replay (Lab): `replay: true` on send / end / preset load sets `app.llm.cache.replay_only` in the worker thread; a cache miss raises LLMError(REPLAY_MISS) instead of calling the provider. Every memory write is stored in `write_logs` (deleted with "Delete my memory").
+- Prompts must not contain per-database ids (chat/session ids like `c12.s1`), or the response cache can never be
+  reused across databases (demo warm-up, replay). Memory is labelled `[Category vN]`.
 - Web app: SSE events from POST /chats/{id}/messages: user_message, trace{engine,...}, token{engine,text}, reply{engine,message}, error{engine,message,daily,model_status}, done. Memory session ids are `c<chat_id>.s<n>`; only messages after `chats.written_upto_id` are written.
 - Decision calls use `chat_json` (JSON mode, retry once restating schema, then caller's safe fallback). Read-path judge calls (P_sel, P_suf, P_nbr) must use `judge_json` so they are logged.
 - Prompts live verbatim in `app/prompts/*.txt` (spec §6; Rsum Tables 1–2), never inline in code; placeholders `${name}`.
@@ -134,6 +140,8 @@ The chat/decision provider+model is selectable per request (`make_llm(provider, 
 - **P_m adds unstated details** (fabrication), e.g. "bank analyst" → "assesses credit risk, supervises a team". D3 grounding line added on `develop`; effect to be measured in the Phase 7 memory audit.
 - **Subtopic crowding:** flat categories absorb subtopics (CareCall: Diet/Appetite/Activity merged into Health). Addressed by D4 (Phase 4d); P_sel level-by-level selection for very large trees is not implemented.
 - Rule-based `delta` is often the whole new text because P_m rephrases everything.
+- **P_sel can return [] for an answerable question** (Job history Q4 "Which language am I learning?" → no topic,
+  though Hobbies v2 has Japanese). Measure the rate in Phase 7 retrieval analysis before changing P_sel.
 - `gemini-3.8-flash` chat can return 503 "high demand" for minutes; Groq is the default.
 - Only Python 3.13 installed locally; code targets ≥3.11 (Docker image will be 3.11).
 
@@ -148,5 +156,10 @@ The chat/decision provider+model is selectable per request (`make_llm(provider, 
 - Phase 4c done on `develop` (110 backend tests): Inspector tabs Rsum / Writes / Stats, Cached replay, Docker (images built and tested by the user on 2026-12-02).
 - Phase 5 done on `develop` (148 backend tests): LoCoMo + probe loaders, probe set (draft, 40 convs), QA metrics, bootstrap CIs, BM25 baseline, runner QA mode + cost estimate, report, LLM judge + audit, Eval page. **No benchmark/metric runs** (Phase 7). Pending outside code: teammates review the probe set (eval/probes/REVIEW.md); BERTScore install (optional, Phase 7).
 - Phase 4d done on `develop`: recursive split/merge, routing, tree-aware reading, tree UI in Chains tab and My memory, V9-FLAT. Live: CareCall #0 Health split into 3 subtopics at session 4.
-- Next: Phase 6 (demo polish), then 7 (all experiments + report) — each only when the user says to start.
+- Phase 6 done on `develop` (149 backend tests): 3 presets, `warm_demo` (cache warmed for all presets, `--check` passes),
+  memory labels `[Category vN]` without session ids (cache-stable), preset transcripts kept verbatim in `_turns`
+  (CareCall opens with the assistant; turns were dropped before), UI polish, `docs/DEMO.md`, README screenshots
+  (`docs/images`), Docker re-checked. Warmed results: Job history Q2 Rsum ✗ / ChainRsum ✓; Q4 ChainRsum ✗ (P_sel chose
+  no topic for "Which language am I learning?"); CareCall Q2 Rsum ✗ / ChainRsum ✓; Health splits at session 4.
+- Next: Phase 7 (all experiments + report), only when the user says to start.
 - Kept for Phase 7: pilot benchmark `data/runs/msc-s5-n10-paper-openai_gpt-oss-120b/` (9 dialogs, paper style; Rsum F1 9.29 vs context-only 8.42, not significant).
