@@ -2,6 +2,7 @@ from .base import MemoryEngine, Reply, Retrieval
 from .baselines import ContextOnlyEngine
 from .chainrsum import ChainRsumEngine
 from .rsum import RsumEngine
+from ..pipeline.config import variant
 
 ENGINES = {
     RsumEngine.name: RsumEngine,
@@ -17,6 +18,8 @@ def parse_engine_name(spec: str) -> tuple[str, str | None]:
         raise ValueError(f"unknown engine {name!r}; available: {sorted(ENGINES)}")
     if var and name != ChainRsumEngine.name:
         raise ValueError(f"engine {name!r} has no variants")
+    if var:
+        variant(var)  # raises ValueError for unknown variants
     return name, var or None
 
 
