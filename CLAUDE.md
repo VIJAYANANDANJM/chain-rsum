@@ -102,7 +102,7 @@ The chat/decision provider+model is selectable per request (`make_llm(provider, 
 ## Status
 - Phase order (plan updated 2026-12-01/02): 0 setup, 1 Rsum, 2 write path, 3 read path, 4a backend API, 4b core UI, **★ Review 1 (~40%): freeze branch `review-1`**, 4c full UI + Docker, 5 eval harness (build only), 6 demo polish, **7 all metric/benchmark runs + analysis + report**. Phases 0-6 are verified by unit tests and functional checks only.
 - Live mode: one `live` profile per user, memory written automatically on chat switch/new chat, 30 min idle, or "Save to memory now". Lab: explicit End/Next session, sandbox `lab` profiles; Live and Lab never share memory.
-- Done: Phase 0 (`chore/phase0-setup`), Phase 1 (`feat/phase1-rsum-baseline`), Phase 2 (`feat/phase2-memory-store`), Phase 3 (`feat/phase3-read-path`, 72 tests). Branches are stacked; worktree `../chain-rsum-phase2` holds phase2/3.
+- Done: Phase 0 (`chore/phase0-setup`), Phase 1 (`feat/phase1-rsum-baseline`), Phase 2 (`feat/phase2-memory-store`), Phase 3 (`feat/phase3-read-path`, 78 tests). Branches are stacked; worktree `../chain-rsum-phase2` holds phase2/3.
 - Pending functional live checks (Groq): `scripts.write_demo` on Health/Work + 1 CareCall dialogue; `scripts.demo_scenario --engines rsum,chainrsum` (A/B/C).
 - Kept for Phase 7: pilot benchmark `data/runs/msc-s5-n10-paper-openai_gpt-oss-120b/` (9 dialogs, paper style; Rsum F1 9.29 vs context-only 8.42, difference not significant). Resume with `eval.runner --n 10 --style paper`; chat-style run not started.
 - Neighbour judgements are one P_nbr call per candidate (verbatim prompt); batching (plan §3.1) is a possible optimisation if quota is tight.
