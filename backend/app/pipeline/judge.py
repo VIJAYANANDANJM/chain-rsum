@@ -29,7 +29,8 @@ def render_categories(categories: list[Category]) -> str:
 
 
 def node_label(n: Node) -> str:
-    return f"[{n.category} v{n.version}, session {n.session_id}]"
+    # No session id: keeps prompts identical across databases so the response cache is reused.
+    return f"[{n.category} v{n.version}]"
 
 
 def render_nodes(nodes: list[Node]) -> str:

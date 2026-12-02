@@ -41,7 +41,9 @@ def dedupe(nodes: list[Node]) -> tuple[list[tuple[Node, str]], int]:
 def render_memory(items: list[tuple[Node, str]]) -> str:
     if not items:
         return "none"
-    return "\n".join(f"[{n.category} v{n.version}, session {n.session_id}] {t}" for n, t in items)
+    # Label by category + version only: internal session ids ("c12.s1") differ per database,
+    # which would make identical prompts miss the response cache (demo warm-up, replay).
+    return "\n".join(f"[{n.category} v{n.version}] {t}" for n, t in items)
 
 
 def build_prompt(memory_text: str, context: list[Turn]) -> str:
