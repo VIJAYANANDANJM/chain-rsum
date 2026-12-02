@@ -32,6 +32,7 @@ backend/
   app/pipeline/          config.py (ChainRsumConfig + VARIANTS V1..V11), categorizer.py (P_cat + γ-merge),
                          updater.py (P_m + rule-based delta), writer.py (write_session = W1-W8),
                          judge.py (P_sel/P_suf/P_nbr via judge_json), searcher.py (search = R2-R7),
+                         hierarchy.py (D4: maybe_split / maybe_merge / resolve; prompt P_split.txt),
                          context.py (dedupe R8, render_memory, build_prompt P_r)
   app/llm/               provider abstraction
     base.py              LLMClient / EmbedClient protocols, ChatResult, LLMError, cosine
@@ -87,7 +88,8 @@ The chat/decision provider+model is selectable per request (`make_llm(provider, 
 
 ## Conventions
 - All LLM calls go through `make_llm()` → `CachedLLM.chat(..., purpose=...)`; temperature 0 for decisions and generation.
-- Write path: facts are assigned to an existing category by exact name, else merged if cosine(name+example facts) >= γ, else a new chain. Nodes are only ever appended (`MemoryStore.append` assigns version); categories without new facts get no node.
+- Write path: facts are assigned to an active category by exact name (or unambiguous subtopic leaf name), a label naming a split/merged category is routed to its best active subtopic / merge target, else merged if cosine(name+example facts) >= γ, else a new top-level chain. Nodes are only ever appended (`MemoryStore.append` assigns version); categories without new facts get no node.
+- Hierarchy (D4): subtopics are categories named by path with SEP " › " (`Health › Sleep`), columns parent/status/merged_into/checked_version. After a write, a full chain (≥ K sentences or ≥ 90 words, depth < 3, cooldown 2 versions) is checked with P_split; children's v1 = parent's own sentences; parent status "split" keeps history. Only active leaves are shown to P_cat/P_sel; `neighbors()` follows the tree. Variant V9-FLAT disables it.
 - Read path: P_sel ([] = no memory) -> start context per selected chain = top-k cosine ∪ newest (roles anchor/newest) -> loop {P_suf; if NO expand neighbours (P_nbr per candidate); if chains exhausted follow shared_with} -> dedupe -> P_r with only retrieved nodes. Stop reasons: sufficient, exhausted, t_max, fixed_k, anchor_only, no_categories, no_memory. Fallbacks: P_sel -> all categories, P_suf -> NO, P_nbr -> don't add.
 - Variants (spec §9.4, adapted by D2): V1 latest_all, V2 all_nodes, V4 newest_selected, V6 start context only (no loop), V7 older-only expansion, V8 no shared jump, V9 = full (default: top-2 ∪ newest + reflective loop), V9-SPEC = spec original start (top-1, no newest), V10 no dedupe, V11 expansion without P_suf up to 4 nodes. V0 = engine `rsum`. Tests of loop mechanics use V9-SPEC.
 - Trace events (read): categories_selected, anchor{score}, sufficiency{step, sufficient, missing}, expand{node_id, via, added, reason}, shared_jump, stop_reason, dedupe, memory_injected, response.
@@ -119,7 +121,7 @@ The chat/decision provider+model is selectable per request (`make_llm(provider, 
 - Groq free tier per model: 1000 requests/day, 8000 tokens/min and **200k tokens/day** (≈100-130 replies/day). Daily-cap 429s are detected (`LLMError.daily`); the runner waits up to `--quota-wait-hours`, the app should fail fast.
 - **Outdated anchor** (live check 2026-12-02, spec start): ChainRsum anchored Diet v1 (meat) over v2 (vegetarian) and suggested steak. Fixed by D2 on `develop`; still present on `review-1` and in variant V9-SPEC.
 - **P_m adds unstated details** (fabrication), e.g. "bank analyst" → "assesses credit risk, supervises a team". D3 grounding line added on `develop`; effect to be measured in the Phase 7 memory audit.
-- **Subtopic crowding:** flat categories absorb subtopics (CareCall: Diet/Appetite/Activity merged into Health). Planned fix: D4 / Phase 4d.
+- **Subtopic crowding:** flat categories absorb subtopics (CareCall: Diet/Appetite/Activity merged into Health). Addressed by D4 (Phase 4d); P_sel level-by-level selection for very large trees is not implemented.
 - Rule-based `delta` is often the whole new text because P_m rephrases everything.
 - `gemini-3.8-flash` chat can return 503 "high demand" for minutes; Groq is the default.
 - Only Python 3.13 installed locally; code targets ≥3.11 (Docker image will be 3.11).
@@ -133,5 +135,6 @@ The chat/decision provider+model is selectable per request (`make_llm(provider, 
 - **Review 1 frozen 2026-12-02** on branch `review-1` / tag `v0.4-review1` (Phases 0-4b + My memory), before D2/D3; demo guide `docs/REVIEW1_DEMO.md`.
 - D2 + D3 implemented on `develop`.
 - Phase 4c done on `develop` (110 backend tests): Inspector tabs Rsum / Writes / Stats, Cached replay, Docker (images built and tested by the user on 2026-12-02).
-- Next: 4d (dynamic hierarchical categories), then 5, 6, 7 — each only when the user says to start.
+- Phase 4d done on `develop` (124 backend tests): recursive split/merge, routing, tree-aware reading, tree UI in Chains tab and My memory, V9-FLAT. Live: CareCall #0 Health split into 3 subtopics at session 4.
+- Next: Phase 5 (evaluation harness, build only), then 6, 7 — each only when the user says to start.
 - Kept for Phase 7: pilot benchmark `data/runs/msc-s5-n10-paper-openai_gpt-oss-120b/` (9 dialogs, paper style; Rsum F1 9.29 vs context-only 8.42, not significant).

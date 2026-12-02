@@ -1,7 +1,7 @@
 # Design update — 2 Dec 2026: anchor fix, grounded summaries, dynamic hierarchical categories
 
-**Status:** approved by the project owner on 2026-12-02. **D2 and D3 are implemented** on branch `develop`
-(k = 2 by default). D4 is planned as Phase 4d.
+**Status:** approved by the project owner on 2026-12-02. **D2, D3 and D4 are implemented** on branch `develop`
+(k = 2 by default; D4 = Phase 4d).
 **Related:** build plan §6 and §6d (`Plans_Contexts/ChainRsum_Build_Plan.md`), spec §4.4 and §6
 (`Zeroth_Review/context.md/ChainRsum_Project_Context.md`).
 
@@ -106,8 +106,10 @@ Health
 ```
 
 **Split trigger** (checked after every write, at every level):
-- the chain's newest version reaches the per-chain sentence cap *K*, **or**
-- its facts form clearly separate groups (sentence embeddings cluster apart).
+- the chain's newest version reaches the per-chain sentence cap *K*, **or** has at least `split_min_words` (90)
+  words. Models often pack several facts into one long sentence, so a sentence count alone delays splits.
+- whether the facts really form separate groups is then decided by `P_split`: it may answer "one topic, keep".
+  An embedding-clustering trigger was considered, but in practice sentences often mix topics, so it was not used.
 
 **Split procedure:**
 1. The LLM proposes 2–3 subtopic names for the chain (new prompt `P_split`).
@@ -168,8 +170,32 @@ Results will be reported whichever way they come out, including if a simpler var
 | D1 reflective loop retained | — | decided (no code change) |
 | D2 top-k ∪ newest starting context | after Review 1, on `develop` | **implemented** (k = 2) |
 | D3 grounded `P_m` line | after Review 1, on `develop` | **implemented** |
-| D4 dynamic hierarchical categories | new **Phase 4d**, after Review 1 (≈1 week) | approved as a planned extension |
-| New ablation variants | with D2 (V9-SPEC, V6/V11 update), with D4 (V9-flat) | V9-SPEC, V6, V11 done; V9-flat with 4d |
+| D4 dynamic hierarchical categories | **Phase 4d**, after Review 1 | **implemented** (recursive split, routing, tree-aware reading, merge, V9-FLAT) |
+| New ablation variants | with D2 (V9-SPEC, V6/V11 update), with D4 (V9-FLAT) | all done |
 
 Review 1 was frozen before D2/D3 (`review-1`), so its demo presents question A as a finding with this fix. D4 is
 presented as the next step, motivated by the CareCall `Health` example.
+
+---
+
+## 5. Implementation notes for D4 (Phase 4d, 2026-12-02)
+
+- **Names:** subtopics are categories named by path (`Health › Sleep`). The `categories` table gained `parent`,
+  `status` (active / split / merged), `merged_into` and `checked_version`; older databases are migrated in place.
+- **Split:** `app/pipeline/hierarchy.py::maybe_split`, prompt `app/prompts/P_split.txt` (JSON: split + numbered
+  sentence groups). Each child's v1 is copied from the parent's own sentences (`delta = "split from <parent> vN"`),
+  so a split adds no rewriting call and cannot invent facts. One embedding call covers all children.
+- **Guards:** `max_depth = 3`, size trigger (K sentences or 90 words), `split_cooldown = 2` versions between
+  checks (new subtopics start with the cooldown), merges never touch subtopics created in the same session.
+- **Routing:** `P_cat` and `P_sel` list only active leaves. A label naming a split category is routed by embedding
+  to its closest active subtopic; a merged one goes to `merged_into`; a bare subtopic name ("Sleep") matches its
+  path when unambiguous.
+- **Reading:** `MemoryStore.neighbors` follows the tree (subtopic v1 ↔ parent's split point ↔ sibling v1s), so the
+  unchanged reflective loop can expand into pre-split history. `P_sel` uses a flat list of leaf paths. Level-by-level
+  selection for very large trees (> ~30 leaves) is left for later, because the datasets used do not get that big.
+- **Merge:** `maybe_merge` merges the most similar pair of active siblings when both are ≤ 2 sentences and their
+  category similarity is ≥ 0.85, writing one new version with P_m (grounded).
+- **Live check:** CareCall dialogue #0 — `Health` filled up by session 4 (v4) and split into *Diabetes Management*,
+  *General Health Behaviors* and *Healthcare Interaction*, each starting from Health's own sentences.
+- **Observed:** when one message contains many facts, P_cat often creates separate categories directly, so no split is
+  needed. Splits mainly happen when one topic keeps growing across sessions, which is the intended case.
