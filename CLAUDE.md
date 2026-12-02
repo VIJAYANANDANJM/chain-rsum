@@ -132,6 +132,6 @@ The chat/decision provider+model is selectable per request (`make_llm(provider, 
 - Design update approved 2026-12-02 (docs/design/2026-12-02_retrieval-and-hierarchy-update.md; plan §6d): D1 keep reflective loop, D2 top-k ∪ newest start, D3 grounded P_m, D4 hierarchical categories as Phase 4d.
 - **Review 1 frozen 2026-12-02** on branch `review-1` / tag `v0.4-review1` (Phases 0-4b + My memory), before D2/D3; demo guide `docs/REVIEW1_DEMO.md`.
 - D2 + D3 implemented on `develop`.
-- Phase 4c done on `develop` (110 backend tests): Inspector tabs Rsum / Writes / Stats, Cached replay, Docker (images not yet built here: Docker Desktop was not running — `docker compose up --build` still to be verified).
+- Phase 4c done on `develop` (110 backend tests): Inspector tabs Rsum / Writes / Stats, Cached replay, Docker (images built and tested by the user on 2026-12-02).
 - Next: 4d (dynamic hierarchical categories), then 5, 6, 7 — each only when the user says to start.
 - Kept for Phase 7: pilot benchmark `data/runs/msc-s5-n10-paper-openai_gpt-oss-120b/` (9 dialogs, paper style; Rsum F1 9.29 vs context-only 8.42, not significant).
