@@ -73,6 +73,7 @@ class WorkItem:
     category: str
     question: str
     unanswerable: bool = False
+    evidence_sessions: list = field(default_factory=list)
 
 
 @dataclass
@@ -80,6 +81,16 @@ class WorkSample:
     id: str
     sessions: list
     items: list[WorkItem]
+    persona: str = ""                 # speakers' personality (for the paper's judge prompts)
+
+
+def _persona(meta: dict) -> str:
+    """MSC: the two speakers' persona lists; CareCall: the gold memory of the user."""
+    p = meta.get("personas")
+    if p and len(p) == 2:
+        return f"User: {' '.join(p[0])}\nAssistant: {' '.join(p[1])}"
+    gold = meta.get("gold_summary") or []
+    return f"User: {' '.join(gold)}" if gold else ""
 
 
 # --------------------------------------------------------------- loading
@@ -91,7 +102,7 @@ def load_work(cfg: RunConfig) -> list[WorkSample]:
             tg = s.targets()[: cfg.max_targets or None]
             out.append(WorkSample(s.id, s.past_sessions, [
                 WorkItem(str(t.turn_idx), t.context, t.reference, "response", t.context[-1].text)
-                for t in tg]))
+                for t in tg], persona=_persona(s.meta)))
         return out
     if cfg.dataset == "locomo":
         from .datasets.locomo import load_locomo
@@ -105,7 +116,8 @@ def load_work(cfg: RunConfig) -> list[WorkSample]:
                 s.questions = [q for q in s.questions if q.category in cfg.categories]
             s.questions = s.questions[: cfg.max_questions or None]
     return [WorkSample(s.id, s.sessions, [
-        WorkItem(q.id, [Turn(USER, q.question)], q.answer, q.category, q.question, q.unanswerable)
+        WorkItem(q.id, [Turn(USER, q.question)], q.answer, q.category, q.question, q.unanswerable,
+                 q.evidence_sessions)
         for q in s.questions]) for s in samples]
 
 
@@ -213,7 +225,8 @@ def run(cfg: RunConfig, llm, embedder, out: Path, *, samples: list[WorkSample] |
                     stop = next((ev.get("reason") for ev in reply.trace if ev["type"] == "stop_reason"), None)
                     _append(pred_path, base | {
                         "question": it.question, "reference": it.reference, "prediction": reply.text,
-                        "unanswerable": it.unanswerable, "memory_tokens": reply.retrieval.tokens,
+                        "unanswerable": it.unanswerable, "evidence_sessions": it.evidence_sessions,
+                        "memory_tokens": reply.retrieval.tokens,
                         "usage": reply.usage, "stop_reason": stop,
                         "retrieved": [{k: i.get(k) for k in ("node_id", "id", "category", "version",
                                                              "session_id", "role")}

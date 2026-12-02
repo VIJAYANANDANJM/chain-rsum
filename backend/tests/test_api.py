@@ -41,6 +41,8 @@ class SmartFake:
         return [self.model]
 
     def _answer(self, p: str) -> tuple[str, str]:
+        if "has grown large" in p:  # P_split (Phase 4d): keep categories as they are
+            return "P_split", json.dumps({"split": False, "subtopics": []})
         if "AI memory manager" in p:
             session = p.split("[Session]", 1)[1].split("\nOutput:", 1)[0]
             facts = [{"category": c, "speaker": "user", "fact": line.strip()}

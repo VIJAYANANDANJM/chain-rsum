@@ -56,7 +56,42 @@ def _block(rows: list[dict], task: str) -> dict:
     if task == "response":
         out["avg_pred_words"] = round(sum(len(r["prediction"].split()) for r in rows) / n, 1)
         out["avg_ref_words"] = round(sum(len(r["reference"].split()) for r in rows) / n, 1)
+    else:
+        out["retrieval"] = retrieval_stats(rows)
     return out
+
+
+def retrieval_stats(rows: list[dict]) -> dict:
+    """QA retrieval analysis (E3). For items with known evidence sessions:
+    - evidence_hit: a retrieved node/utterance was written in an evidence session
+      (e.g. the OLD version for "previous" questions);
+    - evidence_reach: a retrieved item was written at/after the earliest evidence session
+      (cumulative ChainRsum nodes carry earlier facts forward).
+    Also: share answered with no memory, and ChainRsum stop reasons."""
+    with_ev = [r for r in rows if r.get("evidence_sessions")]
+
+    def sids(r):
+        out = []
+        for i in r.get("retrieved") or []:
+            try:
+                out.append(int(str(i.get("session_id")).split(".")[0].lstrip("cs")))
+            except (TypeError, ValueError):
+                continue
+        return out
+
+    hit = [any(s in r["evidence_sessions"] for s in sids(r)) for r in with_ev]
+    reach = [any(s >= min(r["evidence_sessions"]) for s in sids(r)) for r in with_ev]
+    stops: dict[str, int] = defaultdict(int)
+    for r in rows:
+        if r.get("stop_reason"):
+            stops[r["stop_reason"]] += 1
+    n = len(rows)
+    return {"n_with_evidence": len(with_ev),
+            "evidence_hit": round(100 * sum(hit) / len(hit), 1) if hit else None,
+            "evidence_reach": round(100 * sum(reach) / len(reach), 1) if reach else None,
+            "no_memory_pct": round(100 * sum(1 for r in rows if not r.get("retrieved")) / n, 1),
+            "avg_items_retrieved": round(sum(len(r.get("retrieved") or []) for r in rows) / n, 2),
+            "stop_reasons": dict(sorted(stops.items()))}
 
 
 def summarize(rows: list[dict], task: str | None = None, engine_order: list[str] | None = None) -> dict:
@@ -125,6 +160,13 @@ def format_summary(summary: dict) -> str:
                 b = m.get("by_category", {}).get(c)
                 row.append(f"{b['accuracy']['mean']:.1f} (n={b['n']})" if b else "-")
             lines.append(f"| {c} | " + " | ".join(row) + " |")
+    if task == "qa":
+        lines += ["", "### Retrieval", "", "| engine | evidence hit % | evidence reach % | no memory % | items | stop reasons |",
+                  "|---|---|---|---|---|---|"]
+        for eng, m in engines.items():
+            rt = m.get("retrieval", {})
+            lines.append(f"| {eng} | {rt.get('evidence_hit')} | {rt.get('evidence_reach')} | {rt.get('no_memory_pct')} | "
+                         f"{rt.get('avg_items_retrieved')} | {rt.get('stop_reasons') or '-'} |")
     if summary["pairwise"]:
         lines += ["", f"### Pairwise difference in {summary['main_metric']} (A - B, 95% CI)", "",
                   "| A | B | diff | CI | items | significant |", "|---|---|---|---|---|---|"]
