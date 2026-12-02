@@ -325,6 +325,23 @@ def test_preset_load_builds_versioned_chains_and_next_session(client):
     assert {d["engine"] for e, d in evs if e == "reply"} == {"rsum", "chainrsum"}
 
 
+def test_preset_keeps_irregular_transcripts(client, monkeypatch):
+    """Real dialogues (CareCall) open with the assistant and can have several assistant
+    turns in a row; every scripted turn must reach the memory write, in order."""
+    from app import presets
+    lines = [(ASSISTANT, "Hello, this is the care call."), (ASSISTANT, "How are you today?"),
+             (USER, "I have diabetes."), (ASSISTANT, "I see."), (ASSISTANT, "Do you take medicine?"),
+             (USER, "Every morning."), (ASSISTANT, "Good. Take care.")]
+    monkeypatch.setitem(presets.PRESETS, "irregular", {
+        "id": "irregular", "title": "Irregular", "description": "",
+        "sessions": [Session([Turn(sp, tx) for sp, tx in lines], session_id=1)], "questions": []})
+    c, app, _ = client
+    evs = events(c.post("/api/lab/presets/irregular/load", json={}))
+    chat_id = next(d for e, d in evs if e == "session_loaded")["chat_id"]
+    turns, _ = app.state.chats._turns(chat_id, "chainrsum")
+    assert [(t.speaker, t.text) for t in turns] == lines
+
+
 def test_models_endpoint(client):
     c, _, _ = client
     cat = c.get("/api/models").json()

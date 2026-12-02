@@ -35,6 +35,7 @@ from .models import ModelRegistry
 LIVE_ENGINE = "chainrsum"
 LAB_WRITE_ENGINES = ["rsum", "chainrsum"]   # every Lab profile keeps both memories
 DEFAULT_COMPARE = ["rsum", "chainrsum"]
+PRESET_ENGINE = "preset"  # assistant turns that are part of a preset's scripted transcript
 
 
 class NotFound(LookupError):
@@ -189,18 +190,22 @@ class ChatService:
     # -------------------------------------------------------------- context
     def _turns(self, chat_id: int, spec: str, after_id: int = 0) -> tuple[list[Turn], int]:
         """User turns plus, for each, the reply by `spec` (else any successful reply).
-        Returns (turns, last message id included)."""
+        Scripted preset turns (engine "preset") are kept verbatim in their original order,
+        since real dialogues may open with the assistant or have several assistant turns
+        in a row. Returns (turns, last message id included)."""
         rows = self.db.query_all(
             "SELECT id, role, content, engine, reply_to, error FROM messages "
             "WHERE chat_id=? AND id>? ORDER BY id", (chat_id, after_id))
         replies: dict[int, list] = {}
         for r in rows:
-            if r["role"] == "assistant" and not r["error"] and r["content"]:
+            if r["role"] == "assistant" and r["engine"] != PRESET_ENGINE and not r["error"] and r["content"]:
                 replies.setdefault(r["reply_to"], []).append(r)
         turns, last = [], after_id
         for r in rows:
             last = max(last, r["id"])
             if r["role"] != "user":
+                if r["engine"] == PRESET_ENGINE:
+                    turns.append(Turn(ASSISTANT, r["content"]))
                 continue
             turns.append(Turn(USER, r["content"]))
             cands = replies.get(r["id"], [])
@@ -520,7 +525,7 @@ class ChatService:
             for t in sess.turns:
                 cur = self.db.execute(
                     "INSERT INTO messages(chat_id, role, content, engine, reply_to) VALUES (?,?,?,?,?)",
-                    (chat["id"], t.speaker, t.text, None if t.speaker == USER else "preset",
+                    (chat["id"], t.speaker, t.text, None if t.speaker == USER else PRESET_ENGINE,
                      None if t.speaker == USER else last_user))
                 if t.speaker == USER:
                     last_user = cur.lastrowid
