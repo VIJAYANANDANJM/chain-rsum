@@ -1,32 +1,40 @@
 import { ArrowRight, Check, CornerDownRight, Link2, Scissors, X } from "lucide-react";
 import { useState } from "react";
-import Markdown from "react-markdown";
-import remarkGfm from "remark-gfm";
 import type { MemoryItem, MemoryView, TraceDetail, TraceEvent } from "../lib/types";
 import { cx } from "../lib/util";
+import { RsumView, StatsView, WritesView } from "./InspectorTabs";
 import { Badge } from "./ui";
 
-/** Lab right pane: retrieval trace of the selected reply + the category chains. */
-export function Inspector({ memory, trace, used, title }: {
+const TABS = [["trace", "Trace"], ["chains", "Chains"], ["rsum", "Rsum"], ["writes", "Writes"], ["stats", "Stats"]] as const;
+type Tab = (typeof TABS)[number][0];
+
+/** Lab right pane: retrieval trace, chains, Rsum memory, write traces and stats. */
+export function Inspector({ memory, trace, used, title, profileId, refreshKey }: {
   memory: MemoryView | null;
   trace: TraceEvent[];
   used: MemoryItem[];
   title: string;
+  profileId: string | null;
+  refreshKey: number;
 }) {
-  const [tab, setTab] = useState<"trace" | "chains">("trace");
+  const [tab, setTab] = useState<Tab>("trace");
   return (
     <aside className="flex h-full w-[380px] shrink-0 flex-col border-l border-line bg-panel">
       <div role="tablist" aria-label="Inspector" className="flex items-center gap-1 border-b border-line px-3 pt-3">
-        {(["trace", "chains"] as const).map((t) => (
+        {TABS.map(([t, label]) => (
           <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
-            className={cx("-mb-px border-b-2 px-2.5 pb-2 text-[13px] font-medium cursor-pointer",
+            className={cx("-mb-px border-b-2 px-2 pb-2 text-[13px] font-medium cursor-pointer",
               tab === t ? "border-accent text-fg" : "border-transparent text-muted hover:text-fg")}>
-            {t === "trace" ? "Retrieval trace" : "Chains"}
+            {label}
           </button>
         ))}
       </div>
       <div className="flex-1 overflow-y-auto scroll-thin p-3">
-        {tab === "trace" ? <TraceView trace={trace} title={title} /> : <ChainsView memory={memory} used={used} />}
+        {tab === "trace" && <TraceView trace={trace} title={title} />}
+        {tab === "chains" && <ChainsView memory={memory} used={used} />}
+        {tab === "rsum" && <RsumView memory={memory} />}
+        {tab === "writes" && <WritesView profileId={profileId} refreshKey={refreshKey} />}
+        {tab === "stats" && <StatsView profileId={profileId} refreshKey={refreshKey} />}
       </div>
     </aside>
   );
@@ -143,14 +151,6 @@ function ChainsView({ memory, used }: { memory: MemoryView | null; used: MemoryI
   const cats = Object.entries(memory.chains).filter(([, ch]) => ch.length);
   return (
     <div className="space-y-4">
-      {memory.rsum && (
-        <section>
-          <h3 className="mb-1.5 text-[12px] font-medium text-muted">Rsum · single global memory (overwritten each session)</h3>
-          <div className="prose prose-xs prose-chat max-w-none max-h-56 overflow-y-auto scroll-thin rounded-lg border border-rsum-line/40 bg-rsum px-3 py-2 text-[12px] [&_p]:my-1 [&_li]:my-0 [&_ol]:my-1 [&_ul]:my-1">
-            <Markdown remarkPlugins={[remarkGfm]}>{memory.rsum.memory}</Markdown>
-          </div>
-        </section>
-      )}
       <h3 className="text-[12px] font-medium text-muted">ChainRsum · {memory.node_count} versioned nodes</h3>
       {!cats.length && <p className="text-[13px] text-muted">No memory yet. End a session to write one.</p>}
       {cats.map(([cat, chain]) => (

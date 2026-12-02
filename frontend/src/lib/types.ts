@@ -53,7 +53,7 @@ export interface Message {
   reply_to: number | null;
   provider: string | null;
   model: string | null;
-  usage: { total_calls?: number; prompt_tokens?: number; completion_tokens?: number } | null;
+  usage: { total_calls?: number; cached_calls?: number; prompt_tokens?: number; completion_tokens?: number } | null;
   retrieval: { tokens: number; items: MemoryItem[] } | null;
   trace: TraceEvent[] | null;
   error: string | null;
@@ -174,4 +174,33 @@ export interface PresetEventData {
   chat_id: number;
   questions: { text: string }[];
   profile: LabProfile;
+}
+
+/** GET /api/write-logs */
+export interface WriteLog {
+  id: number;
+  profile_id: string;
+  chat_id: number | null;
+  chat_title: string | null;
+  session_id: string;
+  engine: string;
+  status: "done" | "error";
+  events: TraceEvent[];
+  created_at: string;
+}
+
+/** GET /api/stats */
+export interface StatsView {
+  profile: string;
+  engines: {
+    engine: string;
+    replies: number;
+    avg_memory_tokens: number;
+    avg_llm_calls: number;
+    avg_prompt_tokens: number;
+    avg_latency_ms: number;
+    cached_share: number;
+    total_prompt_tokens: number;
+    total_completion_tokens: number;
+  }[];
 }

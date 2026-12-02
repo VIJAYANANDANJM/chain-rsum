@@ -50,6 +50,10 @@ function Reply({ msg, pending, engine, showEngine, mode, selected, onSelect }: {
         <div className="mb-1.5 flex items-center gap-2 text-[12px] font-medium">
           <span className={cx("size-2 rounded-full", engine.startsWith("rsum") ? "bg-rsum-line" : "bg-ours-line")} />
           {engineLabel(engine)}
+          {msg?.usage && (msg.usage.total_calls ?? 0) > 0 && msg.usage.cached_calls === msg.usage.total_calls && (
+            <span className="rounded-md bg-panel-2 px-1.5 py-0.5 text-[10.5px] font-normal text-muted"
+              title="All model calls for this reply came from the response cache">from cache</span>
+          )}
         </div>
       )}
       {error ? (
@@ -58,7 +62,9 @@ function Reply({ msg, pending, engine, showEngine, mode, selected, onSelect }: {
           <span>
             {(pending?.daily || /daily quota/i.test(error))
               ? "This model has reached its daily free limit. Choose another model above the message box."
-              : error}
+              : /Cached replay/i.test(error)
+                ? "Not in the replay cache yet. Turn Cached replay off to ask the model."
+                : error}
           </span>
         </div>
       ) : (

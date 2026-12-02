@@ -1,4 +1,4 @@
-import { BookmarkCheck, PanelRight, SkipForward, Square } from "lucide-react";
+import { BookmarkCheck, History, PanelRight, SkipForward, Square } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError, stream } from "../lib/api";
 import type {
@@ -32,10 +32,13 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
   const [profileId, setProfileId] = useState<string | null>(() => store.get("labProfile", null));
   const [showInspector, setShowInspector] = useState(true);
   const [view, setView] = useState<"chat" | "memory">("chat"); // Live: chat or "My memory" page
+  const [replay, setReplay] = useState<boolean>(() => store.get("replay", false)); // Lab: Cached replay
+  const [inspectorKey, setInspectorKey] = useState(0); // bumped after replies / writes
   const [memoryKey, setMemoryKey] = useState(0); // bumped when a memory write finishes
   useEffect(() => { document.documentElement.dataset.theme = theme; store.set("theme", theme); }, [theme]);
   useEffect(() => store.set("mode", mode), [mode]);
   useEffect(() => store.set("labEngine", engine), [engine]);
+  useEffect(() => store.set("replay", replay), [replay]);
   useEffect(() => store.set("labProfile", profileId), [profileId]);
   useEffect(() => { if (choice) store.set("model", choice); }, [choice]);
 
@@ -193,7 +196,7 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
     const ctrl = new AbortController();
     abortRef.current = ctrl;
     const body: Record<string, unknown> = { content: text, ...(choice ?? {}) };
-    if (mode === "lab") body.engine = engine;
+    if (mode === "lab") { body.engine = engine; body.replay = replay; }
 
     const onEvent = (ev: StreamEvent) => {
       const d = ev.data as SendEventData;
@@ -240,6 +243,7 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
       } catch { /* keep streamed copy */ }
       setPending(null);
       setBusy(false);
+      setInspectorKey((k) => k + 1);
       loadChats().catch(() => {});
     }
   }
@@ -249,17 +253,21 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
     setEnding(true);
     let result: WriteResult = {};
     try {
-      await stream(`/chats/${activeId}/end`, {}, (ev) => { if (ev.event === "write_done") result = ev.data as WriteResult; });
+      await stream(`/chats/${activeId}/end`, { replay: mode === "lab" && replay },
+        (ev) => { if (ev.event === "write_done") result = ev.data as WriteResult; });
       if (result.status === "done") {
         const nodes = (result.nodes ?? []).map(nodeLabel).join(", ");
         toast(mode === "lab" ? `Session ended. Memory written: ${nodes || "no new facts"}${result.rsum_updated ? " · Rsum updated" : ""}`
           : `Saved to memory: ${nodes || "no new facts"}`, "ok");
       } else if (result.status === "nothing_to_write") toast("Nothing new to save.", "neutral");
+      else if (/Cached replay/i.test(result.error ?? ""))
+        toast("Session not saved: this memory write isn't in the replay cache. Turn Cached replay off and click End session again.", "danger");
       else toast(`Memory write failed: ${result.error ?? "error"}`, "danger");
     } catch (e) {
       toast(e instanceof ApiError ? e.message : "Memory write failed", "danger");
     } finally {
       setEnding(false);
+      setInspectorKey((k) => k + 1);
       loadChats().catch(() => {});
       loadMemory().catch(() => {});
     }
@@ -278,7 +286,7 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
   async function loadPreset(presetId: string) {
     setPresetStatus("Creating sandbox…");
     try {
-      await stream(`/lab/presets/${presetId}/load`, { ...(choice ?? {}) }, (ev) => {
+      await stream(`/lab/presets/${presetId}/load`, { ...(choice ?? {}), replay }, (ev) => {
         const d = ev.data as unknown as PresetEventData;
         if (ev.event === "session_loaded") setPresetStatus(`Writing memory for ${String(d.title).split("· ")[1] ?? d.title}…`);
         if (ev.event === "preset_ready") {
@@ -296,6 +304,7 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
       toast(e instanceof ApiError ? e.message : "Could not load demo", "danger");
     } finally {
       setPresetStatus(null);
+      setInspectorKey((k) => k + 1);
     }
   }
 
@@ -405,6 +414,14 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
             </>
           )}
           {mode === "lab" && (
+            <button role="switch" aria-checked={replay} onClick={() => setReplay(!replay)}
+              title="Answer only from saved responses (no API calls). Use it to demo without rate limits."
+              className={cx("inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[13px] cursor-pointer",
+                replay ? "border-accent bg-accent-soft text-accent" : "border-line text-muted hover:bg-panel-2 hover:text-fg")}>
+              <History className="size-3.5" /> Cached replay {replay ? "on" : "off"}
+            </button>
+          )}
+          {mode === "lab" && (
             <IconButton label={showInspector ? "Hide inspector" : "Show inspector"} onClick={() => setShowInspector(!showInspector)}
               className={cx(showInspector && "text-fg")}>
               <PanelRight className="size-4" />
@@ -428,7 +445,8 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
       </main>
 
       {mode === "lab" && showInspector && (
-        <Inspector memory={memory} trace={trace} used={inspectorMsg?.retrieval?.items ?? []} title={traceTitle} />
+        <Inspector memory={memory} trace={trace} used={inspectorMsg?.retrieval?.items ?? []} title={traceTitle}
+          profileId={profileId} refreshKey={inspectorKey} />
       )}
       <Toasts toasts={toasts} dismiss={(id) => setToasts((t) => t.filter((x) => x.id !== id))} />
     </div>
