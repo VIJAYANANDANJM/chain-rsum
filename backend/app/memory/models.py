@@ -6,12 +6,27 @@ from dataclasses import dataclass, field
 import numpy as np
 
 
+SEP = " › "  # path separator for subtopics, e.g. "Health › Sleep"
+
+
 @dataclass
 class Category:
-    name: str
+    name: str                        # full path for subtopics ("Health › Sleep")
     description: str                 # example facts at creation; embedded with the name
     embedding: np.ndarray | None = None
     created_session: int | str | None = None
+    parent: str | None = None        # parent category name (Phase 4d hierarchy)
+    status: str = "active"           # active | split (has subtopics) | merged (into merged_into)
+    merged_into: str | None = None
+    checked_version: int = 0         # newest version at the last split check (cooldown)
+
+    @property
+    def depth(self) -> int:
+        return self.name.count(SEP) + 1
+
+    @property
+    def leaf_name(self) -> str:
+        return self.name.split(SEP)[-1]
 
 
 @dataclass

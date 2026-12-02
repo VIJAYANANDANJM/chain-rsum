@@ -14,6 +14,7 @@ from ..memory.store import MemoryStore
 from ..trace import Trace
 from .categorizer import Fact, assign_categories, extract_facts
 from .config import ChainRsumConfig
+from .hierarchy import maybe_merge, maybe_split
 from .updater import EMPTY, compute_delta, update_category
 
 
@@ -51,7 +52,7 @@ def _write_session(session: Session, store: MemoryStore, llm, embedder,
     session = preprocess(session)
     trace.emit("session_received", session_id=session.session_id, turns=len(session.turns))
 
-    res = extract_facts(llm, session, store.categories())
+    res = extract_facts(llm, session, store.categories(active_only=True))
     trace.emit("facts_extracted", session_id=session.session_id, parse_ok=res.ok,
                attempts=res.attempts,
                facts=[{"category": f.proposed, "speaker": f.speaker, "fact": f.fact} for f in res.value])
@@ -95,5 +96,14 @@ def _write_session(session: Session, store: MemoryStore, llm, embedder,
         trace.emit("node_created", node_id=node.node_id, category=cat, version=node.version,
                    session_id=session.session_id, text=text, delta=delta,
                    shared_with=node.shared_with)
+    # D4: grow the category tree where a chain got full; then tidy tiny similar siblings.
+    if cfg.hierarchy:
+        for n in list(nodes):
+            nodes += maybe_split(store, n.category, llm, embedder, cfg, session.session_id, trace)
+        parents = {c.parent for n in nodes if (c := store.category(n.category)) and c.parent}
+        for p in sorted(parents):
+            merged = maybe_merge(store, p, llm, embedder, cfg, session.session_id, trace)
+            if merged:
+                nodes.append(merged)
     trace.emit("write_done", session_id=session.session_id, nodes=[n.node_id for n in nodes])
     return nodes

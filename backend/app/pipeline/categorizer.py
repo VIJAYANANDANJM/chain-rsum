@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from ..dialogue import Session, render_turns
 from ..llm.json_utils import JsonResult, chat_json
 from ..memory.embedder import best_match, category_text
-from ..memory.models import Category
+from ..memory.models import SEP, Category
 from ..memory.store import MemoryStore
 from ..prompts import render
 from ..trace import Trace
@@ -71,31 +71,56 @@ def extract_facts(llm, session: Session, categories: list[Category]) -> JsonResu
 
 def assign_categories(facts: list[Fact], store: MemoryStore, embedder, gamma: float,
                       session_id, trace: Trace | None = None) -> list[Fact]:
-    """Map each proposed label to an existing category (exact or cosine >= γ) or create it.
+    """Map each proposed label to an active (leaf) category, or create a new one.
 
-    New categories are embedded as "name: example facts" and are themselves merge
-    targets for later labels in the same session.
+    1. Exact name of an active category, or of a subtopic's last segment ("Sleep" for
+       "Health › Sleep") when that is unambiguous -> existing.
+    2. Name of a split or merged category -> routed to its best active subtopic (by the
+       embedding of "label: facts") or to the category it merged into.
+    3. Otherwise cosine("label: facts", active categories) >= γ -> merged; else a new
+       top-level chain. New categories are merge targets for later labels in the session.
     """
-    existing = {c.name: c for c in store.categories()}
-    lower = {n.lower(): n for n in existing}
+    from .hierarchy import resolve  # local import: hierarchy imports this module's peers
+
+    active = {c.name: c for c in store.categories(active_only=True)}
+    lower = {n.lower(): n for n in active}
+    leaf_counts: dict[str, list[str]] = {}
+    for n in active:
+        leaf_counts.setdefault(n.split(SEP)[-1].lower(), []).append(n)
+    leaf = {k: v[0] for k, v in leaf_counts.items() if len(v) == 1}
+    inactive = {c.name.lower(): c.name for c in store.categories() if c.status != "active"}
+
     labels: dict[str, list[str]] = {}
     for f in facts:
         labels.setdefault(f.proposed, []).append(f.fact)
 
     mapping: dict[str, str] = {}
-    new_labels = [l for l in labels if l.lower() not in lower]
+    to_embed: list[str] = []
     for l in labels:
-        if l.lower() in lower:
-            mapping[l] = lower[l.lower()]
+        key = l.strip().lower()
+        hit = lower.get(key) or leaf.get(key)
+        if hit:
+            mapping[l] = hit
             if trace:
-                trace.emit("category_assigned", label=l, assigned_to=mapping[l], action="existing",
+                trace.emit("category_assigned", label=l, assigned_to=hit, action="existing",
                            similarity=None, gamma=gamma)
+        else:
+            to_embed.append(l)
 
-    if new_labels:
-        descs = {l: "; ".join(labels[l])[:DESC_CHARS] for l in new_labels}
-        vecs = embedder.embed([category_text(l, descs[l]) for l in new_labels])
-        candidates = {n: c.embedding for n, c in existing.items() if c.embedding is not None}
-        for l, v in zip(new_labels, vecs):
+    if to_embed:
+        descs = {l: "; ".join(labels[l])[:DESC_CHARS] for l in to_embed}
+        vecs = embedder.embed([category_text(l, descs[l]) for l in to_embed])
+        candidates = {n: c.embedding for n, c in active.items() if c.embedding is not None}
+        for l, v in zip(to_embed, vecs):
+            key = l.strip().lower()
+            if key in inactive:
+                target = resolve(store, inactive[key], v)
+                if target:
+                    mapping[l] = target
+                    if trace:
+                        trace.emit("category_assigned", label=l, assigned_to=target, action="routed",
+                                   similarity=None, gamma=gamma, via=inactive[key])
+                    continue
             best, score = best_match(v, candidates)
             if best is not None and score >= gamma:
                 mapping[l], action = best, "merged"

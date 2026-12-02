@@ -45,13 +45,18 @@ def _frontier(store: MemoryStore, nodes: list[Node], direction: str) -> list[Nod
 def search(query: str, store: MemoryStore, llm, embedder, cfg: ChainRsumConfig,
            trace: Trace, db=None, run_id: str | None = None) -> SearchResult:
     chains = store.chains()
-    cats = [c for c in store.categories() if chains.get(c.name)]
+    # Only active (leaf) categories are selectable; split parents remain reachable as
+    # history through the tree-aware neighbours used by expansion (D4).
+    cats = [c for c in store.categories(active_only=True) if chains.get(c.name)]
+    active = {c.name for c in cats}
 
     # ---- non-reflective ablation modes ------------------------------------
     if cfg.mode in ("latest_all", "all_nodes"):
         role = "newest" if cfg.mode == "latest_all" else "all"
-        nodes = [ch[-1] for ch in chains.values() if ch] if cfg.mode == "latest_all" else \
-            [n for ch in chains.values() for n in ch]
+        if cfg.mode == "latest_all":  # newest version of every active (leaf) chain
+            nodes = [ch[-1] for name, ch in chains.items() if ch and name in active]
+        else:                         # every version of every chain, split history included
+            nodes = [n for ch in chains.values() for n in ch]
         trace.emit("categories_selected", categories=list(chains), available=list(chains),
                    mode=cfg.mode, parse_ok=True)
         trace.emit("stop_reason", reason=cfg.mode)

@@ -13,6 +13,13 @@ class ChainRsumConfig:
     gamma: float = 0.64
     K: int = 6                  # per-chain sentence cap for P_m
 
+    # ---- dynamic hierarchical categories (design update D4, Phase 4d) -----
+    hierarchy: bool = True      # False = flat categories (variant V9-FLAT)
+    max_depth: int = 3          # Health › Diabetes › Medication
+    split_cooldown: int = 2     # versions to wait after a split check before asking again
+    merge_sim: float = 0.85     # merge two sibling subtopics only if this similar…
+    merge_max_sentences: int = 2  # …and both are this small
+
     # ---- read side (defaults = full ChainRsum, variant V9) ----------------
     # mode: "search"          select categories -> anchor -> expand/sufficiency loop
     #       "newest_selected" select categories -> newest node of each (no loop)   [V4]
@@ -52,6 +59,8 @@ VARIANTS: dict[str, ChainRsumConfig] = {
     "V11": replace(FULL, sufficiency=False),
     # The spec's original read start: single similarity anchor, no newest version.
     "V9-SPEC": replace(FULL, anchors_per_chain=1, include_newest=False),
+    # Flat categories (no split/merge): isolates the effect of the hierarchy (D4).
+    "V9-FLAT": replace(FULL, hierarchy=False),
 }
 
 

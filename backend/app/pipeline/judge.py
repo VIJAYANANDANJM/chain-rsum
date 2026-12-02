@@ -41,6 +41,12 @@ def render_nodes(nodes: list[Node]) -> str:
 def select_categories(llm, db, query: str, categories: list[Category], run_id=None, profile=None):
     """Returns (selected names in the store's spelling, JsonResult)."""
     names = {c.name.lower(): c.name for c in categories}
+    leaf_counts: dict[str, list[str]] = {}
+    for c in categories:  # "Sleep" also selects "Health › Sleep" when unambiguous
+        leaf_counts.setdefault(c.name.split(" › ")[-1].lower(), []).append(c.name)
+    for leaf, full in leaf_counts.items():
+        if len(full) == 1:
+            names.setdefault(leaf, full[0])
 
     def validate(x):
         if isinstance(x, dict):

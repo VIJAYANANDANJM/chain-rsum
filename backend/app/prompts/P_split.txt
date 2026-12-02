@@ -1,0 +1,12 @@
+You are an advanced AI memory manager. One memory category has grown large: ${category}.
+Below is its current memory, one numbered sentence per line.
+Your goal is to decide whether it covers clearly different subtopics that should be stored separately.
+Follow these steps:
+1. Read the sentences and identify the subtopics they cover.
+2. If they are all about one subtopic, do not split.
+3. Otherwise, make 2 or 3 groups, each with a short subtopic name (1-3 words). Every sentence must belong to exactly one group.
+4. Use only the given sentences; do not add information.
+Reply with JSON: {"split": true|false, "subtopics": [{"name": "...", "sentences": [1, 2]}]}
+[Category] ${category}
+[Memory]
+${sentences}

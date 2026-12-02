@@ -15,7 +15,7 @@ import threading
 import numpy as np
 
 from ..db import Database
-from .models import Category, Node
+from .models import SEP, Category, Node
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS categories (
@@ -26,6 +26,10 @@ CREATE TABLE IF NOT EXISTS categories (
     embed_model     TEXT,
     created_session TEXT,
     created_at      TEXT NOT NULL DEFAULT (datetime('now')),
+    parent          TEXT,                     -- Phase 4d: parent category (subtopics)
+    status          TEXT NOT NULL DEFAULT 'active',  -- active | split | merged
+    merged_into     TEXT,
+    checked_version INTEGER NOT NULL DEFAULT 0,      -- split-check cooldown
     PRIMARY KEY (profile, name)
 );
 
@@ -80,23 +84,57 @@ class MemoryStore:
         self.embed_model = embed_model
         with db.write_lock:
             db.conn().executescript(SCHEMA)
+            cols = {r["name"] for r in db.conn().execute("PRAGMA table_info(categories)")}
+            for col, ddl in (("parent", "TEXT"), ("status", "TEXT NOT NULL DEFAULT 'active'"),
+                             ("merged_into", "TEXT"), ("checked_version", "INTEGER NOT NULL DEFAULT 0")):
+                if col not in cols:  # databases created before Phase 4d
+                    db.conn().execute(f"ALTER TABLE categories ADD COLUMN {col} {ddl}")
+            db.conn().commit()
 
     # ------------------------------------------------------------ categories
-    def categories(self) -> list[Category]:
-        rows = self.db.query_all(
-            "SELECT * FROM categories WHERE profile=? ORDER BY created_at, name", (self.profile,))
-        return [Category(r["name"], r["description"], _vec(r["embedding"]),
-                         _sid(r["created_session"]) if r["created_session"] else None) for r in rows]
+    def _row_to_category(self, r) -> Category:
+        return Category(r["name"], r["description"], _vec(r["embedding"]),
+                        _sid(r["created_session"]) if r["created_session"] else None,
+                        parent=r["parent"], status=r["status"] or "active",
+                        merged_into=r["merged_into"], checked_version=r["checked_version"] or 0)
+
+    def categories(self, active_only: bool = False) -> list[Category]:
+        """All categories, or only the active leaves (what writing and P_sel use)."""
+        sql = "SELECT * FROM categories WHERE profile=?"
+        if active_only:
+            sql += " AND status='active'"
+        rows = self.db.query_all(sql + " ORDER BY rowid", (self.profile,))
+        return [self._row_to_category(r) for r in rows]
+
+    def category(self, name: str) -> Category | None:
+        r = self.db.query_one("SELECT * FROM categories WHERE profile=? AND name=?", (self.profile, name))
+        return self._row_to_category(r) if r else None
+
+    def children(self, name: str, active_only: bool = False) -> list[Category]:
+        sql = "SELECT * FROM categories WHERE profile=? AND parent=?"
+        if active_only:
+            sql += " AND status='active'"
+        return [self._row_to_category(r)
+                for r in self.db.query_all(sql + " ORDER BY rowid", (self.profile, name))]
+
+    def set_status(self, name: str, status: str, merged_into: str | None = None) -> None:
+        self.db.execute("UPDATE categories SET status=?, merged_into=? WHERE profile=? AND name=?",
+                        (status, merged_into, self.profile, name))
+
+    def set_checked(self, name: str, version: int) -> None:
+        self.db.execute("UPDATE categories SET checked_version=? WHERE profile=? AND name=?",
+                        (version, self.profile, name))
 
     def category_names(self) -> list[str]:
         return [c.name for c in self.categories()]
 
     def add_category(self, cat: Category) -> None:
         self.db.execute(
-            "INSERT OR IGNORE INTO categories(profile, name, description, embedding, embed_model, created_session) "
-            "VALUES (?,?,?,?,?,?)",
+            "INSERT OR IGNORE INTO categories(profile, name, description, embedding, embed_model, "
+            "created_session, parent, status, merged_into, checked_version) VALUES (?,?,?,?,?,?,?,?,?,?)",
             (self.profile, cat.name, cat.description, _blob(cat.embedding), self.embed_model,
-             None if cat.created_session is None else str(cat.created_session)))
+             None if cat.created_session is None else str(cat.created_session), cat.parent,
+             cat.status, cat.merged_into, cat.checked_version))
 
     # ----------------------------------------------------------------- nodes
     def _row_to_node(self, r) -> Node:
@@ -157,11 +195,26 @@ class MemoryStore:
             return _PROFILE_LOCKS.setdefault(key, threading.Lock())
 
     def neighbors(self, node: Node) -> list[Node]:
-        """Older and newer versions adjacent to `node` in its chain (R5)."""
+        """Older and newer versions adjacent to `node` (R5), following the category tree:
+        a subtopic's v1 continues from its parent's last version (the split point), and a
+        split parent's last version continues into each subtopic's v1."""
         rows = self.db.query_all(
             "SELECT * FROM nodes WHERE profile=? AND category=? AND version IN (?,?) ORDER BY version",
             (self.profile, node.category, node.version - 1, node.version + 1))
-        return [self._row_to_node(r) for r in rows]
+        out = [self._row_to_node(r) for r in rows]
+        cat = self.category(node.category)
+        if cat is None:
+            return out
+        if node.version == 1 and cat.parent:
+            split_point = self.last_node(cat.parent)
+            if split_point:
+                out.insert(0, split_point)
+        if cat.status == "split" and not any(n.version > node.version for n in out):
+            for child in self.children(cat.name):
+                first = self.get(f"{child.name}#1")
+                if first:
+                    out.append(first)
+        return out
 
     def shared_links(self, node: Node) -> list[Node]:
         """Nodes in other chains written in the same session that share facts with
@@ -200,6 +253,7 @@ class MemoryStore:
 
     def export(self) -> dict:
         return {"profile": self.profile, "embed_model": self.embed_model,
-                "categories": [{"name": c.name, "description": c.description}
+                "categories": [{"name": c.name, "description": c.description, "parent": c.parent,
+                                "status": c.status, "merged_into": c.merged_into}
                                for c in self.categories()],
                 "chains": {k: [n.to_dict() for n in v] for k, v in self.chains().items()}}
