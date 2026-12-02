@@ -112,12 +112,21 @@ function LabSection(p: SidebarProps) {
         </select>
         <IconButton label="New sandbox" onClick={p.onNewProfile}><Plus className="size-4" /></IconButton>
       </div>
-      {p.presets.map((pr) => (
-        <Button key={pr.id} size="sm" variant="ghost" className="w-full min-w-0 justify-start text-muted"
-          onClick={() => p.onLoadPreset(pr.id)} disabled={!!p.presetStatus}>
-          <span className="truncate" title={`Load demo: ${pr.title}`}>Load demo: {pr.title}</span>
-        </Button>
-      ))}
+      <details className="group" open={!p.profiles.length}>
+        <summary className="cursor-pointer list-none px-1 text-[12px] text-muted hover:text-fg">
+          <span className="group-open:hidden">▸</span><span className="hidden group-open:inline">▾</span> Load a demo
+        </summary>
+        <div className="mt-1 space-y-1">
+          {p.presets.map((pr) => (
+            <button key={pr.id} onClick={() => p.onLoadPreset(pr.id)} disabled={!!p.presetStatus || !pr.available}
+              title={pr.description}
+              className="block w-full rounded-md px-2 py-1.5 text-left hover:bg-panel-2 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer">
+              <span className="block truncate text-[12.5px] font-medium">{pr.title}</span>
+              <span className="line-clamp-2 text-[11.5px] text-muted">{pr.available ? pr.description : "Needs the dataset (see README)."}</span>
+            </button>
+          ))}
+        </div>
+      </details>
       {p.presetStatus && (
         <div className="flex items-center gap-2 px-1 text-[12px] text-muted"><Spinner className="size-3" />{p.presetStatus}</div>
       )}

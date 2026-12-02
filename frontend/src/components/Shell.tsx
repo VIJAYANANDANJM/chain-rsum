@@ -31,7 +31,8 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
   const [choice, setChoice] = useState<ModelChoice | null>(() => store.get("model", null));
   const [engine, setEngine] = useState<string>(() => store.get("labEngine", "compare"));
   const [profileId, setProfileId] = useState<string | null>(() => store.get("labProfile", null));
-  const [showInspector, setShowInspector] = useState(true);
+  // Inspector starts open only on wide screens (laptops keep room for the chat)
+  const [showInspector, setShowInspector] = useState(() => window.innerWidth >= 1360);
   const [view, setView] = useState<"chat" | "memory" | "eval">("chat"); // Live: My memory; Lab: Evaluation
   const [replay, setReplay] = useState<boolean>(() => store.get("replay", false)); // Lab: Cached replay
   const [inspectorKey, setInspectorKey] = useState(0); // bumped after replies / writes
@@ -329,6 +330,11 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
   const activeChat = chats.find((c) => c.id === activeId) ?? null;
   const showMemory = mode === "live" && view === "memory";
   const showEval = mode === "lab" && view === "eval";
+  const noProvider = catalogue !== null && !catalogue.providers.some((p) => p.models.length > 0);
+  useEffect(() => {
+    const page = showMemory ? "My memory" : showEval ? "Evaluation" : activeChat?.title;
+    document.title = page ? `${page} · ChainRsum` : mode === "lab" ? "Lab · ChainRsum" : "ChainRsum";
+  }, [showMemory, showEval, activeChat?.title, mode]);
   const profileName = profiles.find((p) => p.id === profileId)?.name;
   const inspectorMsg = useMemo(() => {
     const byId = messages.find((m) => m.id === selectedId);
@@ -363,6 +369,17 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
         I remember useful things from your earlier chats — like your work, diet or plans — and keep older versions
         when facts change.
       </p>
+      <ol className="mt-8 grid max-w-2xl gap-3 text-left sm:grid-cols-3">
+        {[["Chat normally", "Tell me about yourself whenever it comes up."],
+          ["Memory saves itself", "When you switch chats (or after 30 min), useful facts are saved."],
+          ["You stay in control", "See, export or delete everything in My memory."]].map(([t, d], i) => (
+          <li key={t} className="rounded-xl border border-line p-3">
+            <span className="text-[11px] font-medium text-muted">{i + 1}</span>
+            <div className="text-[13px] font-medium">{t}</div>
+            <div className="mt-0.5 text-[12.5px] text-muted">{d}</div>
+          </li>
+        ))}
+      </ol>
     </div>
   ) : (
     <div className="flex h-full flex-col items-center justify-center px-6 text-center">
@@ -431,7 +448,13 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
             </IconButton>
           )}
         </header>
-        <div className="flex-1 overflow-y-auto scroll-thin">
+        {noProvider && (
+          <div role="alert" className="border-b border-line bg-panel px-4 py-2 text-[13px]">
+            <b>No model provider is available.</b> Add <code>GROQ_API_KEY</code> and/or <code>GOOGLE_API_KEY</code> to
+            <code> .env</code> and restart the backend (see README).
+          </div>
+        )}
+        <div className="@container flex-1 overflow-y-auto scroll-thin">
           {showMemory ? (
             <MyMemory chats={chats} refreshKey={memoryKey} onBack={() => setView("chat")}
               onOpenChat={(id) => { selectChat(id); }} toast={toast} />

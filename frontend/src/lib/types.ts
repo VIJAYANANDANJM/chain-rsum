@@ -94,6 +94,8 @@ export interface LabProfile {
 export interface Preset {
   id: string;
   title: string;
+  description: string;
+  available: boolean;
   sessions: number;
   questions: { id: string; text: string; expect: string }[];
 }

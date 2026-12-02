@@ -113,7 +113,7 @@ export function Conversation({ messages, pending, pendingUser, mode, selectedId,
         return (
           <div key={ex.user.id} className="mb-8">
             <UserBubble text={ex.user.content} />
-            <div className={cx("mt-4", multi ? "grid grid-cols-1 gap-6 md:grid-cols-2" : "")}>
+            <div className={cx("mt-4", multi ? "grid grid-cols-1 gap-6 @3xl:grid-cols-2" : "")}>
               {engines.map((eng) => {
                 const msg = ex.replies.find((r) => (r.engine ?? "") === eng);
                 return (
