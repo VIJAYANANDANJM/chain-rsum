@@ -80,6 +80,7 @@ class Database:
         else:
             c = sqlite3.connect(self.path, check_same_thread=False, timeout=30)
             c.execute("PRAGMA journal_mode=WAL")
+        c.execute("PRAGMA foreign_keys = ON")  # per connection in SQLite (app tables cascade)
         c.row_factory = sqlite3.Row
         return c
 
