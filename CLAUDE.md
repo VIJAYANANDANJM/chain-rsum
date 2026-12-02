@@ -4,7 +4,9 @@
 Final-year project (Anna University CSE). Two long-term dialogue memory engines behind one app:
 **Rsum** (paper-faithful baseline: one global summary, rewritten each session, fully injected) and
 **ChainRsum** (ours: per-category chains of versioned summary nodes + similarity-anchored,
-bidirectional, self-reflective retrieval). Plus a web UI (chat, Compare, Memory Inspector, Eval) and an eval harness.
+bidirectional, self-reflective retrieval). Plus a web UI with two modes — **Live** (real assistant: ChainRsum only,
+persistent per-user memory, chats in the sidebar, auto memory write) and **Lab** (Rsum, ChainRsum variants, Compare,
+Memory Inspector, presets, Eval; sandbox profiles) — and an eval harness.
 
 ## Sources of truth (outside this repo)
 - Build plan: `../Plans_Contexts/ChainRsum_Build_Plan.md` (scope, phases, decisions — do not change unless the user approves; keep in sync if they do).
@@ -80,7 +82,8 @@ The chat/decision provider+model is selectable per request (`make_llm(provider, 
 - Eval protocol: evaluation session = session 5; past sessions 1–4 written to memory first. MSC: Speaker 1 = user, Speaker 2 = assistant, only Speaker 2 turns are targets (paper scored both speakers). CareCall: system = assistant.
 - Response style: `paper` (default, verbatim prompts) vs `chat` (adds prompts/style_chat.txt as a system message to every engine). Always report which one.
 - Secrets: never print, log, commit, or send keys to the browser. Error messages must not include URLs/headers with keys.
-- Git: feature branches (`chore/…`, `feat/…`), commit per feature, no direct commits to `main`.
+- Git: feature branches (`chore/…`, `feat/…`), commit per feature, stacked on each other. Nothing is merged into `main` until the user merges everything at the end. Review 1 gets a frozen branch + tag `review-1` (plan §6c).
+- UI naming: modes are "Live" and "Lab"; the cached-demo switch is the "Cached replay" toggle (never "Live/Replay").
 
 ## Key decisions (why)
 - Free APIs behind one abstraction: no budget; providers/models drift, so models are verified live.
@@ -97,9 +100,10 @@ The chat/decision provider+model is selectable per request (`make_llm(provider, 
 - Only Python 3.13 installed locally; code targets ≥3.11 (Docker image will be 3.11).
 
 ## Status
-- Phase order (plan updated 2026-12-01): 0 setup, 1 Rsum, 2 write path, 3 read path, 4 web app + Docker, 5 eval harness (build only), 6 demo polish, **7 all metric/benchmark runs + analysis + report**. Build everything first; phases 0-6 are verified by unit tests and functional checks only.
+- Phase order (plan updated 2026-12-01/02): 0 setup, 1 Rsum, 2 write path, 3 read path, 4a backend API, 4b core UI, **★ Review 1 (~40%): freeze branch `review-1`**, 4c full UI + Docker, 5 eval harness (build only), 6 demo polish, **7 all metric/benchmark runs + analysis + report**. Phases 0-6 are verified by unit tests and functional checks only.
+- Live mode: one `live` profile per user, memory written automatically on chat switch/new chat, 30 min idle, or "Save to memory now". Lab: explicit End/Next session, sandbox `lab` profiles; Live and Lab never share memory.
 - Done: Phase 0 (`chore/phase0-setup`), Phase 1 (`feat/phase1-rsum-baseline`), Phase 2 (`feat/phase2-memory-store`), Phase 3 (`feat/phase3-read-path`, 72 tests). Branches are stacked; worktree `../chain-rsum-phase2` holds phase2/3.
 - Pending functional live checks (Groq): `scripts.write_demo` on Health/Work + 1 CareCall dialogue; `scripts.demo_scenario --engines rsum,chainrsum` (A/B/C).
 - Kept for Phase 7: pilot benchmark `data/runs/msc-s5-n10-paper-openai_gpt-oss-120b/` (9 dialogs, paper style; Rsum F1 9.29 vs context-only 8.42, difference not significant). Resume with `eval.runner --n 10 --style paper`; chat-style run not started.
 - Neighbour judgements are one P_nbr call per candidate (verbatim prompt); batching (plan §3.1) is a possible optimisation if quota is tight.
-- Next: Phase 4 (FastAPI + SSE, accounts, web UI, Docker) — only when the user says to start it.
+- Next: Phase 4a (FastAPI + SSE, accounts, Live/Lab chats, model list) then 4b (core UI), then stop for Review 1 — only when the user says to start.
