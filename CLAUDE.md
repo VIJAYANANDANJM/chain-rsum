@@ -18,7 +18,7 @@ Memory Inspector, presets, Eval; sandbox profiles) — and an eval harness.
 ```
 backend/
   app/config.py          pydantic-settings, reads ../.env
-  app/db.py              SQLite helper; tables llm_cache, embed_cache, judge_log
+  app/db.py              SQLite helper (process-wide write lock, shared :memory:); tables llm_cache, embed_cache, judge_log
   app/dialogue.py        Turn/Session (speakers "user"/"assistant"), render_turns, approx_tokens
   app/trace.py           Trace: structured events for UI + eval logs
   app/presets.py         demo presets (health_work = spec §7)
@@ -106,4 +106,12 @@ The chat/decision provider+model is selectable per request (`make_llm(provider, 
 - Pending functional live checks (Groq): `scripts.write_demo` on Health/Work + 1 CareCall dialogue; `scripts.demo_scenario --engines rsum,chainrsum` (A/B/C).
 - Kept for Phase 7: pilot benchmark `data/runs/msc-s5-n10-paper-openai_gpt-oss-120b/` (9 dialogs, paper style; Rsum F1 9.29 vs context-only 8.42, difference not significant). Resume with `eval.runner --n 10 --style paper`; chat-style run not started.
 - Neighbour judgements are one P_nbr call per candidate (verbatim prompt); batching (plan §3.1) is a possible optimisation if quota is tight.
-- Next: Phase 4a (FastAPI + SSE, accounts, Live/Lab chats, model list) then 4b (core UI), then stop for Review 1 — only when the user says to start.
+- Plan-fit review (2026-12-02): Phases 0-3 fit the Live/Lab plan. Fixed: shared in-memory DB across threads, atomic version assignment + per-profile write lock, `judge_log.profile` deleted with "Delete my memory".
+- **Phase 4a checklist** (gaps the existing backend does not cover yet):
+  1. Streaming: adapters only return full text; add `chat_stream` (OpenAI-compat `stream=true`, Gemini `streamGenerateContent?alt=sse`) and an engine `generate_stream`; cache the final text.
+  2. Model registry: `make_llm` lists models on every call; cache live lists (TTL ~10 min) and pool clients; mark models that 404 on use as unavailable (Gemini lists some).
+  3. Size limits for real chats: trim current-chat context for P_r; chunk long sessions in the write path (one request must stay under Groq's 8k tokens/min); Live re-writes send only turns added since the last write.
+  4. Service layer: profile ids `live:<user_id>` and `lab:<user_id>:<name>`; engines rebuilt per request from the store (Rsum via `engine_state`); background write queue using `MemoryStore.profile_lock`; surface `LLMError.daily` to the UI.
+  5. Lab Compare: one lab profile holds both Rsum state and ChainRsum chains from the same transcript; all ChainRsum variants read the same store (variants only change the read path).
+  6. Privacy wording in the UI: deleting a chat does not delete memory already learned from it ("Delete my memory" does); `llm_cache` keeps prompt/response text locally.
+- Next: Phase 4a then 4b, then stop for Review 1 — only when the user says to start.
