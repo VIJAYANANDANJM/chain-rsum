@@ -9,7 +9,7 @@ from app.dialogue import ASSISTANT, USER
 from eval.datasets.carecall import load_carecall
 from eval.datasets.msc import parse_line
 from eval.metrics import bleu, f1, score_pairs
-from eval.runner import summarize
+from eval.report import summarize
 
 MSC_LINE = {
     "previous_dialogs": [
@@ -75,4 +75,6 @@ def test_score_pairs_and_summarize():
         {"engine": "rsum", "dialog_id": "d1", "turn_idx": 3, "error": "boom"},
     ]
     s = summarize(rows)
-    assert s["rsum"]["n"] == 1 and s["rsum"]["avg_memory_tokens"] == 10
+    assert s["task"] == "response" and s["errors"] == 1
+    assert s["engines"]["rsum"]["n"] == 1 and s["engines"]["rsum"]["avg_memory_tokens"] == 10
+    assert s["engines"]["rsum"]["f1"]["mean"] == 100.0
