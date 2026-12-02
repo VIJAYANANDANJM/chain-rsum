@@ -128,6 +128,24 @@ Ready when you see `Local: http://localhost:5173/`. The first start can take abo
 | Gemini model shows **unavailable** or 503 "high demand" | Some listed Gemini models don't work for new accounts, and the service is sometimes overloaded. Use a Groq model |
 | Memory notifications never appear | Embeddings need `GOOGLE_API_KEY` in `.env`. Check the backend terminal for errors |
 
+## Evaluation (benchmarks)
+Benchmarks spend API quota, so they belong to the final phase. You can start them from **Lab → Evaluation** in the
+app or from the command line (`cd backend`):
+```bash
+python -m eval.runner --dataset probes --engines rsum,chainrsum,chainrsum:V9-SPEC --dry-run   # cost estimate only
+python -m eval.runner --dataset locomo --n 2 --max-questions 50 --engines rsum,chainrsum,bm25  # run (resumable)
+python -m eval.judge  --run-id <id> --mode pairwise --a chainrsum --b rsum                     # LLM judge
+python -m eval.report --run-id <id>                                                            # tables
+```
+| Dataset | Task | Notes |
+|---|---|---|
+| `probes` | QA | our 40 "changing facts" conversations; **teammates review them first** (`backend/eval/probes/REVIEW.md`) |
+| `locomo` | QA | 10 long conversations, ~2,000 questions (single-hop, multi-hop, temporal, open-domain, adversarial) |
+| `msc`, `carecall` | reply generation | session 5, as in the Rsum paper |
+
+Results go to `data/runs/<id>/` (`summary.md`, `summary.json`, `predictions.csv`). BERTScore is optional:
+`pip install -r backend/requirements-eval.txt` (installs PyTorch).
+
 ## Command-line tools
 ```bash
 cd backend
