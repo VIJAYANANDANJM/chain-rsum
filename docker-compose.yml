@@ -1,0 +1,23 @@
+# ChainRsum: one command for teammates.
+#   cp .env.example .env   (add your own GROQ_API_KEY and GOOGLE_API_KEY)
+#   docker compose up --build
+#   open http://localhost:3000
+services:
+  backend:
+    build: ./backend
+    env_file: .env
+    environment:
+      DATA_DIR: /data
+    volumes:
+      # accounts, chats, memory and the response cache (override with CHAINRSUM_DATA)
+      - ${CHAINRSUM_DATA:-./data}:/data
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "${CHAINRSUM_PORT:-3000}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
