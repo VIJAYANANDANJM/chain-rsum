@@ -67,6 +67,19 @@ CREATE TABLE IF NOT EXISTS messages (
     created_at  TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_messages_chat ON messages(chat_id, id);
+
+-- Full trace of every memory write (Inspector "Write trace" tab).
+CREATE TABLE IF NOT EXISTS write_logs (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    profile_id  TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    chat_id     INTEGER,                    -- kept even if the chat is deleted later
+    session_id  TEXT NOT NULL,
+    engine      TEXT NOT NULL,
+    status      TEXT NOT NULL,              -- done | error
+    events      TEXT NOT NULL,              -- JSON trace events
+    created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_write_logs_profile ON write_logs(profile_id, id);
 """
 
 

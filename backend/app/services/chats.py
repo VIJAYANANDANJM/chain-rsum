@@ -25,6 +25,7 @@ from ..dialogue import ASSISTANT, USER, Session, Turn, chunk_session, trim_conte
 from ..engines import ChainRsumEngine, make_engine, parse_engine_name
 from ..engines.base import Reply
 from ..llm.base import LLMError
+from ..llm.cache import replay_only
 from ..memory.store import MemoryStore
 from ..presets import PRESETS
 from ..trace import Trace
@@ -211,7 +212,7 @@ class ChatService:
     # ------------------------------------------------------------- replying
     def send(self, user: dict, chat_id: int, content: str, provider: str | None = None,
              model: str | None = None, engine: str | None = None,
-             compare: list[str] | None = None) -> Iterator[dict]:
+             compare: list[str] | None = None, replay: bool = False) -> Iterator[dict]:
         chat = self.get_chat(user, chat_id)
         content = (content or "").strip()
         if not content:
@@ -251,17 +252,8 @@ class ChatService:
         def run(spec: str) -> None:
             t0 = time.perf_counter()
             try:
-                turns, _ = self._turns(chat_id, spec)
-                ctx = trim_context(turns, self.s.context_max_tokens)
-                eng = self._engine(chat["profile_id"], spec, llm, chat_id)
-                trace = Trace(sink=lambda ev: events.put(("trace", spec, ev)))
-                for item in eng.respond_stream(ctx, trace):
-                    if isinstance(item, Reply):
-                        row = self._save_reply(chat_id, user_msg_id, spec, llm, item,
-                                               int((time.perf_counter() - t0) * 1000))
-                        events.put(("reply", spec, row))
-                    else:
-                        events.put(("token", spec, item))
+                with replay_only(replay):
+                    _answer(spec, t0)
             except LLMError as e:
                 status = self.registry.mark(llm.provider, llm.model, e)
                 row = self._save_error(chat_id, user_msg_id, spec, llm, str(e))
@@ -274,6 +266,19 @@ class ChatService:
                                             "daily": False, "message_id": row["id"]}))
             finally:
                 events.put(("end", spec, None))
+
+        def _answer(spec: str, t0: float) -> None:
+            turns, _ = self._turns(chat_id, spec)
+            ctx = trim_context(turns, self.s.context_max_tokens)
+            eng = self._engine(chat["profile_id"], spec, llm, chat_id)
+            trace = Trace(sink=lambda ev: events.put(("trace", spec, ev)))
+            for item in eng.respond_stream(ctx, trace):
+                if isinstance(item, Reply):
+                    row = self._save_reply(chat_id, user_msg_id, spec, llm, item,
+                                           int((time.perf_counter() - t0) * 1000))
+                    events.put(("reply", spec, row))
+                else:
+                    events.put(("token", spec, item))
 
         threads = [threading.Thread(target=run, args=(sp,), daemon=True) for sp in specs]
         for t in threads:
@@ -333,8 +338,13 @@ class ChatService:
                     turns, _ = self._turns(chat_id, spec, chat["written_upto_id"])
                     eng = self._engine(chat["profile_id"], spec, llm, chat_id)
                     trace = Trace(sink=(lambda ev, sp=spec: sink({"engine": sp, **ev})) if sink else None)
-                    for part in chunk_session(Session(turns, session_id), self.s.write_chunk_tokens):
-                        eng.write(part, trace)
+                    try:
+                        for part in chunk_session(Session(turns, session_id), self.s.write_chunk_tokens):
+                            eng.write(part, trace)
+                    except Exception:
+                        self._log_write(chat, session_id, spec, "error", trace.events)
+                        raise
+                    self._log_write(chat, session_id, spec, "done", trace.events)
                     summary["nodes"] += [e["node_id"] for e in trace.of_type("node_created")]
                     if spec != LIVE_ENGINE:
                         MemoryStore(self.db, chat["profile_id"]).save_engine_state(spec, eng.get_state())
@@ -351,6 +361,61 @@ class ChatService:
                 "write_status='done', last_write=? WHERE id=?",
                 (last_id, json.dumps(summary), chat_id))
             return {"status": "done", **summary}
+
+    def _log_write(self, chat, session_id: str, engine: str, status: str, events: list) -> None:
+        self.db.execute(
+            "INSERT INTO write_logs(profile_id, chat_id, session_id, engine, status, events) "
+            "VALUES (?,?,?,?,?,?)",
+            (chat["profile_id"], chat["id"], session_id, engine, status,
+             json.dumps(events, default=str)))
+
+    def write_logs(self, user: dict, profile_id: str | None = None, limit: int = 20) -> list[dict]:
+        pid = self._profile_for(user, profile_id)
+        rows = self.db.query_all(
+            "SELECT w.*, c.title AS chat_title FROM write_logs w LEFT JOIN chats c ON c.id=w.chat_id "
+            "WHERE w.profile_id=? ORDER BY w.id DESC LIMIT ?", (pid, max(1, min(limit, 100))))
+        out = []
+        for r in rows:
+            d = dict(r)
+            d["events"] = json.loads(d["events"])
+            out.append(d)
+        return out
+
+    def stats(self, user: dict, profile_id: str | None = None) -> dict:
+        """Per-engine efficiency over all replies in a profile (Inspector "Stats" tab)."""
+        pid = self._profile_for(user, profile_id)
+        rows = self.db.query_all(
+            "SELECT m.engine, m.usage, m.retrieval, m.latency_ms FROM messages m "
+            "JOIN chats c ON c.id=m.chat_id WHERE c.profile_id=? AND m.role='assistant' "
+            "AND m.error IS NULL AND m.usage IS NOT NULL", (pid,))
+        agg: dict[str, dict] = {}
+        for r in rows:
+            u = json.loads(r["usage"] or "{}")
+            ret = json.loads(r["retrieval"] or "{}")
+            a = agg.setdefault(r["engine"], {"replies": 0, "memory_tokens": 0, "llm_calls": 0,
+                                             "cached_calls": 0, "prompt_tokens": 0,
+                                             "completion_tokens": 0, "latency_ms": 0})
+            a["replies"] += 1
+            a["memory_tokens"] += int(ret.get("tokens") or 0)
+            a["llm_calls"] += int(u.get("total_calls") or 0)
+            a["cached_calls"] += int(u.get("cached_calls") or 0)
+            a["prompt_tokens"] += int(u.get("prompt_tokens") or 0)
+            a["completion_tokens"] += int(u.get("completion_tokens") or 0)
+            a["latency_ms"] += int(r["latency_ms"] or 0)
+        engines = []
+        for eng, a in sorted(agg.items()):
+            n = a["replies"]
+            engines.append({
+                "engine": eng, "replies": n,
+                "avg_memory_tokens": round(a["memory_tokens"] / n, 1),
+                "avg_llm_calls": round(a["llm_calls"] / n, 2),
+                "avg_prompt_tokens": round(a["prompt_tokens"] / n, 1),
+                "avg_latency_ms": round(a["latency_ms"] / n),
+                "cached_share": round(a["cached_calls"] / a["llm_calls"], 3) if a["llm_calls"] else 0.0,
+                "total_prompt_tokens": a["prompt_tokens"],
+                "total_completion_tokens": a["completion_tokens"],
+            })
+        return {"profile": pid, "engines": engines}
 
     def queue_write(self, chat_id: int) -> None:
         self.db.execute("UPDATE chats SET write_status='queued' WHERE id=?", (chat_id,))
@@ -381,7 +446,7 @@ class ChatService:
             self.queue_write(r["id"])
         return [r["id"] for r in rows]
 
-    def end_session(self, user: dict, chat_id: int) -> Iterator[dict]:
+    def end_session(self, user: dict, chat_id: int, replay: bool = False) -> Iterator[dict]:
         """Lab 'End session' / Live 'Save to memory now': write now, streaming the trace."""
         chat = self.get_chat(user, chat_id)
         events: queue.Queue = queue.Queue()
@@ -389,7 +454,8 @@ class ChatService:
 
         def run():
             try:
-                result.update(self.write_chat(chat_id, sink=lambda ev: events.put(ev)))
+                with replay_only(replay):
+                    result.update(self.write_chat(chat_id, sink=lambda ev: events.put(ev)))
             finally:
                 events.put(None)
 
@@ -418,6 +484,7 @@ class ChatService:
     def delete_memory(self, user: dict, profile_id: str | None = None) -> None:
         pid = self._profile_for(user, profile_id)
         MemoryStore(self.db, pid).delete_all()
+        self.db.execute("DELETE FROM write_logs WHERE profile_id=?", (pid,))
         # chats already seen are treated as written, so deleted memory is not re-learned
         self.db.execute(
             "UPDATE chats SET written_upto_id=COALESCE((SELECT MAX(id) FROM messages m "
@@ -436,7 +503,7 @@ class ChatService:
 
     # --------------------------------------------------------------- presets
     def load_preset(self, user: dict, preset_id: str, provider: str | None = None,
-                    model: str | None = None) -> Iterator[dict]:
+                    model: str | None = None, replay: bool = False) -> Iterator[dict]:
         """Lab: new sandbox profile with the preset's sessions written to Rsum and
         ChainRsum, plus an empty chat for the next session (e.g. questions A/B/C)."""
         preset = PRESETS.get(preset_id)
@@ -458,7 +525,7 @@ class ChatService:
                 if t.speaker == USER:
                     last_user = cur.lastrowid
             yield {"event": "session_loaded", "data": {"chat_id": chat["id"], "title": chat["title"]}}
-            yield from self.end_session(user, chat["id"])
+            yield from self.end_session(user, chat["id"], replay=replay)
         nxt = self.create_chat(user, "lab", prof["id"],
                                title=f"Session {len(preset['sessions']) + 1} · {preset['title']}")
         self.db.execute("UPDATE chats SET provider=?, model=?, engine='compare' WHERE id=?",

@@ -340,3 +340,52 @@ def test_trim_context_and_chunk_session():
     assert len(parts) > 1 and sum(len(p.turns) for p in parts) == 10
     assert all(p.session_id == "c1.s1" for p in parts)
     assert chunk_session(s, 10_000) == [s]
+
+
+# ------------------------------------------------------- Phase 4c additions
+def test_write_logs_and_stats(client):
+    c, _, _ = client
+    prof = c.post("/api/lab/profiles", json={"name": "S"}).json()
+    chat = c.post("/api/chats", json={"mode": "lab", "profile_id": prof["id"]}).json()
+    send(c, chat["id"], "I work as an analyst at a bank.", engine="compare")
+    c.post(f"/api/chats/{chat['id']}/end")
+    logs = c.get(f"/api/write-logs?profile_id={prof['id']}").json()
+    assert {l["engine"] for l in logs} == {"rsum", "chainrsum"}
+    cr = next(l for l in logs if l["engine"] == "chainrsum")
+    assert cr["status"] == "done" and cr["chat_title"].startswith("I work")
+    assert {"facts_extracted", "category_assigned", "node_created"} <= {e["type"] for e in cr["events"]}
+    rs = next(l for l in logs if l["engine"] == "rsum")
+    assert any(e["type"] == "memory_updated" for e in rs["events"])
+
+    st = c.get(f"/api/stats?profile_id={prof['id']}").json()
+    by = {e["engine"]: e for e in st["engines"]}
+    assert by["rsum"]["replies"] == 1 and by["chainrsum"]["replies"] == 1
+    # empty sandbox: ChainRsum skips category selection (no memory yet) -> 1 call, like Rsum
+    assert by["chainrsum"]["avg_llm_calls"] == 1 and by["rsum"]["avg_llm_calls"] == 1
+    assert by["chainrsum"]["avg_memory_tokens"] == 0
+
+    c.delete(f"/api/memory?profile_id={prof['id']}")                 # privacy: logs go too
+    assert c.get(f"/api/write-logs?profile_id={prof['id']}").json() == []
+
+
+def test_cached_replay(tmp_path):
+    s = Settings(_env_file=None, data_dir=tmp_path, llm_provider="fake", llm_model="fake-1",
+                 groq_api_key="", google_api_key="")
+    db = Database(tmp_path / "app.db")
+    reg = FakeRegistry(s, db, SmartFake())
+    reg.llm = CachedLLM(reg.llm.inner, db)                              # real response cache
+    app = create_app(settings=s, db=db, registry=reg, embedder_factory=KeywordEmbed,
+                     inline_writes=True, sweep=False)
+    c = TestClient(app)
+    signup(c)
+    prof = c.post("/api/lab/profiles", json={"name": "R"}).json()
+    a = c.post("/api/chats", json={"mode": "lab", "profile_id": prof["id"]}).json()
+    first = send(c, a["id"], "Hello there", engine="rsum")             # live call, now cached
+    assert next(d for e, d in first if e == "reply")["message"]["usage"]["cached_calls"] == 0
+    b = c.post("/api/chats", json={"mode": "lab", "profile_id": prof["id"]}).json()
+    again = send(c, b["id"], "Hello there", engine="rsum", replay=True)
+    msg = next(d for e, d in again if e == "reply")["message"]
+    assert msg["usage"]["cached_calls"] == msg["usage"]["total_calls"] == 1
+    miss = send(c, b["id"], "Something never asked before", engine="rsum", replay=True)
+    err = next(d for e, d in miss if e == "error")
+    assert "Cached replay" in err["message"] and err["daily"] is False

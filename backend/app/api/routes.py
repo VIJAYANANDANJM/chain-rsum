@@ -34,6 +34,11 @@ class SendMessage(BaseModel):
     model: str | None = None
     engine: str | None = None          # Lab: rsum | chainrsum | chainrsum:V4 | compare
     compare: list[str] | None = None   # Lab compare engines (default rsum + chainrsum)
+    replay: bool = False               # Lab "Cached replay": answer only from the response cache
+
+
+class EndSession(BaseModel):
+    replay: bool = False
 
 
 class NewProfile(BaseModel):
@@ -43,6 +48,7 @@ class NewProfile(BaseModel):
 class PresetLoad(BaseModel):
     provider: str | None = None
     model: str | None = None
+    replay: bool = False
 
 
 # -------------------------------------------------------------------- auth
@@ -131,13 +137,14 @@ def chat_messages(chat_id: int, user: dict = Depends(current_user), svc=Depends(
 def send_message(chat_id: int, body: SendMessage, user: dict = Depends(current_user),
                  svc=Depends(services)):
     return stream(svc.send, user, chat_id, body.content, body.provider, body.model,
-                  body.engine, body.compare)
+                  body.engine, body.compare, body.replay)
 
 
 @router.post("/chats/{chat_id}/end")
-def end_session(chat_id: int, user: dict = Depends(current_user), svc=Depends(services)):
+def end_session(chat_id: int, body: EndSession | None = None, user: dict = Depends(current_user),
+                svc=Depends(services)):
     """Lab: End session. Live: 'Save to memory now'. Streams the write trace."""
-    return stream(svc.end_session, user, chat_id)
+    return stream(svc.end_session, user, chat_id, (body or EndSession()).replay)
 
 
 # ---------------------------------------------------------------- profiles
@@ -166,7 +173,7 @@ def presets(user: dict = Depends(current_user)):
 @router.post("/lab/presets/{preset_id}/load")
 def load_preset(preset_id: str, body: PresetLoad, user: dict = Depends(current_user),
                 svc=Depends(services)):
-    return stream(svc.load_preset, user, preset_id, body.provider, body.model)
+    return stream(svc.load_preset, user, preset_id, body.provider, body.model, body.replay)
 
 
 # ------------------------------------------------------------------ memory
@@ -181,6 +188,19 @@ def delete_memory(profile_id: str | None = None, user: dict = Depends(current_us
                   svc=Depends(services)):
     guard(svc.delete_memory, user, profile_id)
     return {"ok": True}
+
+
+@router.get("/write-logs")
+def write_logs(profile_id: str | None = None, limit: int = 20, user: dict = Depends(current_user),
+               svc=Depends(services)):
+    """Recent memory writes with their full trace (Inspector "Write trace")."""
+    return guard(svc.write_logs, user, profile_id, limit)
+
+
+@router.get("/stats")
+def stats(profile_id: str | None = None, user: dict = Depends(current_user), svc=Depends(services)):
+    """Per-engine efficiency for a profile (Inspector "Stats")."""
+    return guard(svc.stats, user, profile_id)
 
 
 @router.get("/export")
