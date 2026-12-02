@@ -10,6 +10,7 @@ UNIQUE(profile, category, version) makes a second write of the same version fail
 from __future__ import annotations
 
 import json
+import threading
 
 import numpy as np
 
@@ -56,6 +57,10 @@ CREATE TABLE IF NOT EXISTS engine_state (
 """
 
 
+_PROFILE_LOCKS: dict[tuple[str, str], threading.Lock] = {}
+_PROFILE_LOCKS_GUARD = threading.Lock()
+
+
 def _blob(v: np.ndarray | None) -> bytes | None:
     return None if v is None else np.asarray(v, dtype=np.float32).tobytes()
 
@@ -73,7 +78,8 @@ class MemoryStore:
         self.db = db
         self.profile = profile
         self.embed_model = embed_model
-        db.conn().executescript(SCHEMA)
+        with db.write_lock:
+            db.conn().executescript(SCHEMA)
 
     # ------------------------------------------------------------ categories
     def categories(self) -> list[Category]:
@@ -87,7 +93,7 @@ class MemoryStore:
 
     def add_category(self, cat: Category) -> None:
         self.db.execute(
-            "INSERT INTO categories(profile, name, description, embedding, embed_model, created_session) "
+            "INSERT OR IGNORE INTO categories(profile, name, description, embedding, embed_model, created_session) "
             "VALUES (?,?,?,?,?,?)",
             (self.profile, cat.name, cat.description, _blob(cat.embedding), self.embed_model,
              None if cat.created_session is None else str(cat.created_session)))
@@ -126,17 +132,28 @@ class MemoryStore:
         return self._row_to_node(r) if r else None
 
     def append(self, node: Node) -> Node:
-        """Append a new version to its chain. The version is assigned here
-        (len(chain)+1); existing nodes are never modified."""
-        last = self.last_node(node.category)
-        node.version = (last.version if last else 0) + 1
-        self.db.execute(
-            "INSERT INTO nodes(profile, category, version, session_id, text, delta, embedding, "
-            "embed_model, source_refs, shared_with) VALUES (?,?,?,?,?,?,?,?,?,?)",
-            (self.profile, node.category, node.version, str(node.session_id), node.text, node.delta,
-             _blob(node.embedding), self.embed_model, json.dumps(node.source_refs),
-             json.dumps(node.shared_with)))
+        """Append a new version to its chain. The version (len(chain)+1) is computed
+        inside the INSERT itself, so concurrent writers can never get the same
+        version; existing nodes are never modified."""
+        with self.db.write_lock:
+            cur = self.db.execute(
+                "INSERT INTO nodes(profile, category, version, session_id, text, delta, embedding, "
+                "embed_model, source_refs, shared_with) "
+                "SELECT ?, ?, COALESCE(MAX(version), 0) + 1, ?, ?, ?, ?, ?, ?, ? "
+                "FROM nodes WHERE profile=? AND category=?",
+                (self.profile, node.category, str(node.session_id), node.text, node.delta,
+                 _blob(node.embedding), self.embed_model, json.dumps(node.source_refs),
+                 json.dumps(node.shared_with), self.profile, node.category))
+            node.version = self.db.query_one("SELECT version FROM nodes WHERE id=?",
+                                             (cur.lastrowid,))["version"]
         return node
+
+    def profile_lock(self) -> threading.Lock:
+        """Lock held for a whole write path run on this profile, so two writes for the
+        same user (e.g. Live auto-write and "Save to memory now") run one after another."""
+        key = (self.db.path, self.profile)
+        with _PROFILE_LOCKS_GUARD:
+            return _PROFILE_LOCKS.setdefault(key, threading.Lock())
 
     def neighbors(self, node: Node) -> list[Node]:
         """Older and newer versions adjacent to `node` in its chain (R5)."""
@@ -175,8 +192,9 @@ class MemoryStore:
 
     # ---------------------------------------------------------- maintenance
     def delete_all(self) -> None:
-        """'Delete my memory': wipe this profile's categories, chains and engine state."""
-        for t in ("nodes", "categories", "engine_state"):
+        """'Delete my memory': wipe this profile's categories, chains, engine state and
+        logged judge decisions (which contain the user's messages)."""
+        for t in ("nodes", "categories", "engine_state", "judge_log"):
             self.db.execute(f"DELETE FROM {t} WHERE profile=?", (self.profile,))
 
     def export(self) -> dict:

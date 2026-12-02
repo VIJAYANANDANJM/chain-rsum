@@ -39,6 +39,13 @@ def shared_categories(facts: list[Fact]) -> dict[str, set[str]]:
 
 def write_session(session: Session, store: MemoryStore, llm, embedder,
                   cfg: ChainRsumConfig | None = None, trace: Trace | None = None) -> list[Node]:
+    """Run W1-W8 for one finished session. Writes for the same profile are serialised."""
+    with store.profile_lock():
+        return _write_session(session, store, llm, embedder, cfg, trace)
+
+
+def _write_session(session: Session, store: MemoryStore, llm, embedder,
+                   cfg: ChainRsumConfig | None, trace: Trace | None) -> list[Node]:
     cfg = cfg or ChainRsumConfig()
     trace = trace or Trace()
     session = preprocess(session)

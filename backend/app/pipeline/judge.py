@@ -38,7 +38,7 @@ def render_nodes(nodes: list[Node]) -> str:
     return "\n".join(f"{node_label(n)} {n.text}" for n in nodes)
 
 
-def select_categories(llm, db, query: str, categories: list[Category], run_id=None):
+def select_categories(llm, db, query: str, categories: list[Category], run_id=None, profile=None):
     """Returns (selected names in the store's spelling, JsonResult)."""
     names = {c.name.lower(): c.name for c in categories}
 
@@ -62,11 +62,11 @@ def select_categories(llm, db, query: str, categories: list[Category], run_id=No
     res = judge_json(llm, db, prompt_name="P_sel", messages=msgs,
                      inputs={"query": query, "categories": [c.name for c in categories]},
                      validate=validate, fallback=[c.name for c in categories],
-                     schema_hint='["Category", ...] or []', run_id=run_id)
+                     schema_hint='["Category", ...] or []', run_id=run_id, profile=profile)
     return res.value, res
 
 
-def is_sufficient(llm, db, query: str, memory: list[Node], run_id=None):
+def is_sufficient(llm, db, query: str, memory: list[Node], run_id=None, profile=None):
     def validate(x):
         return {"sufficient": _bool(x["sufficient"]), "missing": str(x.get("missing") or "")}
 
@@ -74,11 +74,12 @@ def is_sufficient(llm, db, query: str, memory: list[Node], run_id=None):
     res = judge_json(llm, db, prompt_name="P_suf", messages=msgs,
                      inputs={"query": query, "memory": [n.node_id for n in memory]},
                      validate=validate, fallback={"sufficient": False, "missing": ""},
-                     schema_hint='{"sufficient": true|false, "missing": "..."}', run_id=run_id)
+                     schema_hint='{"sufficient": true|false, "missing": "..."}', run_id=run_id, profile=profile)
     return res.value, res
 
 
-def neighbour_helps(llm, db, query: str, memory: list[Node], candidate: Node, run_id=None):
+def neighbour_helps(llm, db, query: str, memory: list[Node], candidate: Node, run_id=None,
+                    profile=None):
     def validate(x):
         return {"add": _bool(x["add"]), "reason": str(x.get("reason") or "")}
 
@@ -89,5 +90,5 @@ def neighbour_helps(llm, db, query: str, memory: list[Node], candidate: Node, ru
                      inputs={"query": query, "memory": [n.node_id for n in memory],
                              "candidate": candidate.node_id},
                      validate=validate, fallback={"add": False, "reason": "fallback"},
-                     schema_hint='{"add": true|false, "reason": "..."}', run_id=run_id)
+                     schema_hint='{"add": true|false, "reason": "..."}', run_id=run_id, profile=profile)
     return res.value, res

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import sqlite3
 import threading
+import uuid
 from pathlib import Path
 
 SCHEMA = """
@@ -43,36 +44,65 @@ CREATE TABLE IF NOT EXISTS judge_log (
     parse_ok    INTEGER NOT NULL,          -- 0 if the safe fallback was used
     attempts    INTEGER NOT NULL,
     run_id      TEXT,                      -- eval run / chat session, if any
+    profile     TEXT,                      -- memory profile (Live user / Lab sandbox); for deletion
     created_at  TEXT NOT NULL DEFAULT (datetime('now'))
 );
 """
 
 
 class Database:
-    """Thin thread-safe wrapper: one connection per thread, WAL mode."""
+    """Thin thread-safe wrapper: one connection per thread, WAL mode.
+
+    - Writes are serialised by one process-wide lock (`write_lock`). SQLite allows a
+      single writer anyway; serialising in Python avoids "database is locked" /
+      snapshot errors when the web app writes from several threads at once.
+    - ":memory:" databases are shared by all threads (named shared-cache memory DB),
+      so a sandbox store behaves the same from any request thread.
+    """
 
     def __init__(self, path: Path | str):
         self.path = str(path)
-        if self.path != ":memory:":
-            Path(self.path).parent.mkdir(parents=True, exist_ok=True)
+        self.write_lock = threading.RLock()
         self._local = threading.local()
-        self.conn().executescript(SCHEMA)
+        if self.path == ":memory:":
+            self._uri = f"file:mem-{uuid.uuid4().hex}?mode=memory&cache=shared"
+            self._keeper = self._connect()  # keeps the shared memory DB alive
+        else:
+            self._uri = None
+            Path(self.path).parent.mkdir(parents=True, exist_ok=True)
+        with self.write_lock:
+            self.conn().executescript(SCHEMA)
+            self._migrate()
+
+    def _connect(self) -> sqlite3.Connection:
+        if self._uri:
+            c = sqlite3.connect(self._uri, uri=True, check_same_thread=False, timeout=30)
+        else:
+            c = sqlite3.connect(self.path, check_same_thread=False, timeout=30)
+            c.execute("PRAGMA journal_mode=WAL")
+        c.row_factory = sqlite3.Row
+        return c
+
+    def _migrate(self) -> None:
+        """Additive column migrations for databases created by older versions."""
+        cols = {r["name"] for r in self.conn().execute("PRAGMA table_info(judge_log)")}
+        if "profile" not in cols:
+            self.conn().execute("ALTER TABLE judge_log ADD COLUMN profile TEXT")
+        self.conn().execute("CREATE INDEX IF NOT EXISTS idx_judge_profile ON judge_log(profile)")
+        self.conn().commit()
 
     def conn(self) -> sqlite3.Connection:
         c = getattr(self._local, "conn", None)
         if c is None:
-            c = sqlite3.connect(self.path, check_same_thread=False, timeout=30)
-            c.row_factory = sqlite3.Row
-            if self.path != ":memory:":
-                c.execute("PRAGMA journal_mode=WAL")
-            self._local.conn = c
+            c = self._local.conn = self._connect()
         return c
 
     def execute(self, sql: str, params: tuple | dict = ()) -> sqlite3.Cursor:
-        c = self.conn()
-        cur = c.execute(sql, params)
-        c.commit()
-        return cur
+        with self.write_lock:
+            c = self.conn()
+            cur = c.execute(sql, params)
+            c.commit()
+            return cur
 
     def query_one(self, sql: str, params: tuple | dict = ()) -> sqlite3.Row | None:
         return self.conn().execute(sql, params).fetchone()

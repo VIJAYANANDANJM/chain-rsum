@@ -63,7 +63,7 @@ def search(query: str, store: MemoryStore, llm, embedder, cfg: ChainRsumConfig,
                    note="memory is empty")
         trace.emit("stop_reason", reason="no_memory")
         return SearchResult([], "no_memory")
-    selected, res = select_categories(llm, db, query, cats, run_id)
+    selected, res = select_categories(llm, db, query, cats, run_id, store.profile)
     trace.emit("categories_selected", categories=selected, available=[c.name for c in cats],
                parse_ok=res.ok)
     if not selected:
@@ -100,7 +100,7 @@ def search(query: str, store: MemoryStore, llm, embedder, cfg: ChainRsumConfig,
         ordered = order_nodes(m_ret, selected)
         if cfg.sufficiency:
             if changed:  # memory unchanged since last check -> same answer; skip the call
-                verdict, r = is_sufficient(llm, db, query, ordered, run_id)
+                verdict, r = is_sufficient(llm, db, query, ordered, run_id, store.profile)
                 trace.emit("sufficiency", step=step, sufficient=verdict["sufficient"],
                            missing=verdict["missing"], parse_ok=r.ok,
                            memory=[n.node_id for n in ordered])
@@ -128,7 +128,8 @@ def search(query: str, store: MemoryStore, llm, embedder, cfg: ChainRsumConfig,
             if not cfg.sufficiency and len(m_ret) >= cfg.fixed_k:
                 break
             visited.add(cand.node_id)
-            d, r = neighbour_helps(llm, db, query, order_nodes(m_ret, selected), cand, run_id)
+            d, r = neighbour_helps(llm, db, query, order_nodes(m_ret, selected), cand, run_id,
+                                   store.profile)
             trace.emit("expand", step=step, node_id=cand.node_id, via=via, added=d["add"],
                        reason=d["reason"], parse_ok=r.ok)
             if d["add"]:

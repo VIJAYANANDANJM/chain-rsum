@@ -17,25 +17,27 @@ JUDGE_PROMPTS = {"P_sel", "P_suf", "P_nbr"}
 
 def log_judge_call(db: Database, *, prompt_name: str, messages: list[Message],
                    inputs: dict, provider: str, model: str, result: JsonResult,
-                   run_id: str | None = None) -> None:
+                   run_id: str | None = None, profile: str | None = None) -> None:
     prompt_text = "\n\n".join(f"[{m['role']}]\n{m['content']}" for m in messages)
     db.execute(
         "INSERT INTO judge_log(prompt_name, prompt, input_json, provider, model, raw_output, "
-        "output_json, parse_ok, attempts, run_id) VALUES (?,?,?,?,?,?,?,?,?,?)",
+        "output_json, parse_ok, attempts, run_id, profile) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
         (prompt_name, prompt_text, json.dumps(inputs, ensure_ascii=False), provider, model,
          result.raw, json.dumps(result.value, ensure_ascii=False), int(result.ok),
-         result.attempts, run_id),
+         result.attempts, run_id, profile),
     )
 
 
 def judge_json(llm, db: Database | None, *, prompt_name: str, messages: list[Message],
                inputs: dict, validate: Callable[[Any], Any], fallback: Any,
-               schema_hint: str, run_id: str | None = None) -> JsonResult:
+               schema_hint: str, run_id: str | None = None,
+               profile: str | None = None) -> JsonResult:
     if prompt_name not in JUDGE_PROMPTS:
         raise ValueError(f"unknown judge prompt {prompt_name!r}")
     res = chat_json(llm, messages, validate=validate, fallback=fallback,
                     schema_hint=schema_hint, purpose=prompt_name)
     if db is not None:
         log_judge_call(db, prompt_name=prompt_name, messages=messages, inputs=inputs,
-                       provider=llm.provider, model=llm.model, result=res, run_id=run_id)
+                       provider=llm.provider, model=llm.model, result=res, run_id=run_id,
+                       profile=profile)
     return res
