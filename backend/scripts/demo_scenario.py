@@ -38,7 +38,8 @@ def main() -> int:
 
     preset = PRESETS[a.preset]
     llm = make_llm(a.provider, a.model)
-    print(f"model: {llm.provider}/{llm.model}\n")
+    emb = make_embedder() if "chainrsum" in a.engines else None
+    print(f"model: {llm.provider}/{llm.model}" + (f" | embeddings: {emb.model}" if emb else "") + "\n")
 
     for name in a.engines.split(","):
         kw = {"embedder": emb} if name.startswith("chainrsum") else {}

@@ -43,14 +43,23 @@ backend/
     json_utils.py        parse_json (fences, <think>), chat_json: retry once -> fallback
     judge_log.py         judge_json(): every P_sel/P_suf/P_nbr call logged to judge_log
     factory.py           make_llm / make_embedder; models checked against live lists
-  scripts/check_providers.py, scripts/demo_scenario.py
+  app/services/          appdb.py (users/profiles/chats/messages tables), auth.py (argon2 + token cookie),
+                         models.py (ModelRegistry: cached model lists, client pool, quota/unavailable flags),
+                         chats.py (ChatService: Live/Lab chats, streaming send/Compare, auto memory write, presets)
+  app/api/               routes.py (all /api routes), deps.py (current_user, SSE encoding, error mapping)
+  app/main.py            create_app() + idle sweeper; `uvicorn app.main:app`
+  scripts/check_providers.py, demo_scenario.py, write_demo.py, calibrate_gamma.py
   eval/datasets/         msc.py, carecall.py -> DialogueSample(past_sessions, current, targets())
   eval/metrics.py        F1, BLEU-1/2 (x100)
   eval/runner.py         resumable runs -> data/runs/<run_id>/{config.json,predictions.jsonl,memories.jsonl,summary.json}
   tests/
+frontend/                Vite + React 19 + TS + Tailwind 4
+  src/index.css          ALL theme colours (CSS variables, light + dark)
+  src/lib/               api.ts (fetch + SSE reader), types.ts, util.ts
+  src/components/        Shell (state), Sidebar, Conversation, Composer, ModelPicker, MemoryChip, Inspector, AuthPage, ui
 data/                    git-ignored: sqlite db, datasets, runs
 ```
-Planned (build plan §3): `app/main.py` (FastAPI + SSE), BM25 baseline, LoCoMo loader, BERTScore/LLM judge, `frontend/`, Dockerfiles.
+Planned: 4c (My memory page, Write trace/Rsum/Stats tabs, Cached replay, Docker), BM25 baseline, LoCoMo loader, BERTScore/LLM judge, Eval page.
 Raw datasets live in `data/raw/{msc,carecall,locomo}/` (download URLs in each loader's docstring).
 
 ## Commands (run from `backend/`, venv at repo root `.venv`)
@@ -62,7 +71,8 @@ Raw datasets live in `data/raw/{msc,carecall,locomo}/` (download URLs in each lo
 - γ calibration (embeddings only): `../.venv/Scripts/python -m scripts.calibrate_gamma`
 - Benchmark: `../.venv/Scripts/python -m eval.runner --dataset msc --session 5 --n 20 --engines rsum,chainrsum,chainrsum:V4 [--style chat] [--max-targets K] [--run-id ID]` (same run id resumes)
 - Set `PYTHONIOENCODING=utf-8` on Windows when piping output (emoji in model replies).
-- Backend API / frontend / Docker: not built yet (Phase 4).
+- Web app: `cd backend && ../.venv/Scripts/python -m uvicorn app.main:app --reload --port 8000` + `cd frontend && npm run dev` (http://localhost:5173, proxies /api). Frontend checks: `npx tsc -b && npx eslint src && npm run build`.
+- Docker: not built yet (Phase 4c).
 
 ## Configuration
 `.env` at repo root (git-ignored; `.env.example` lists names). Current verified choice:
@@ -76,6 +86,8 @@ The chat/decision provider+model is selectable per request (`make_llm(provider, 
 - Read path: P_sel ([] = no memory) -> cosine anchor per selected chain -> loop {P_suf; if NO expand neighbours (P_nbr per candidate); if chains exhausted follow shared_with} -> dedupe -> P_r with only retrieved nodes. Stop reasons: sufficient, exhausted, t_max, fixed_k, anchor_only, no_categories, no_memory. Fallbacks: P_sel -> all categories, P_suf -> NO, P_nbr -> don't add.
 - Variants (spec §9.4): V1 latest_all, V2 all_nodes, V4 newest_selected, V6 anchor only, V7 older-only expansion, V8 no shared jump, V9 = full (default), V10 no dedupe, V11 fixed k=3 instead of P_suf. V0 = engine `rsum`.
 - Trace events (read): categories_selected, anchor{score}, sufficiency{step, sufficient, missing}, expand{node_id, via, added, reason}, shared_jump, stop_reason, dedupe, memory_injected, response.
+- JSON mode: P_sel and P_cat answer with JSON arrays, which Groq's JSON mode rejects (HTTP 400), so they run with `json_mode=False` (tolerant parser + retry); P_suf/P_nbr use JSON mode.
+- Web app: SSE events from POST /chats/{id}/messages: user_message, trace{engine,...}, token{engine,text}, reply{engine,message}, error{engine,message,daily,model_status}, done. Memory session ids are `c<chat_id>.s<n>`; only messages after `chats.written_upto_id` are written.
 - Decision calls use `chat_json` (JSON mode, retry once restating schema, then caller's safe fallback). Read-path judge calls (P_sel, P_suf, P_nbr) must use `judge_json` so they are logged.
 - Prompts live verbatim in `app/prompts/*.txt` (spec §6; Rsum Tables 1–2), never inline in code; placeholders `${name}`.
 - Engines: `write(session)` after a session, `respond(context)` per user turn; all LLM calls pass `purpose=` for metering; final response call goes through `MemoryEngine._response_messages()` so the response style is identical across engines.
@@ -97,21 +109,16 @@ The chat/decision provider+model is selectable per request (`make_llm(provider, 
 - gpt-oss with the verbatim paper prompts writes ~200-word Markdown replies vs ~24-word MSC references, roughly halving F1/BLEU; `--style chat` fixes length. Paper numbers came from gpt-3.5-turbo-0301.
 - Health/Work preset: with gpt-oss-120b, Rsum's rewritten memory kept "analyst ... promoted to manager", so Rsum answers question B correctly (2 short sessions don't trigger overwrite loss). Plan expected Rsum to fail B — open question for the user.
 - Groq free tier per model: 1000 requests/day, 8000 tokens/min and **200k tokens/day** (≈100-130 replies/day). Daily-cap 429s are detected (`LLMError.daily`); the runner waits up to `--quota-wait-hours`, the app should fail fast.
+- **Anchor can pick an outdated version** (live check 2026-12-02): for "What should I cook tonight?" ChainRsum anchored Diet v1 (meat) over v2 (vegetarian) by cosine, P_suf accepted it, and it suggested steak; Rsum answered correctly. Spec algorithm, not a code bug; fix needs the user's decision (see Status).
+- **P_m adds unstated details** (fabrication): e.g. "bank analyst" became "assesses credit risk, prepares reports, supervises a team". Verbatim spec prompt; a "use only given facts" line would need the user's approval.
+- Rule-based `delta` is often the whole new text because P_m rephrases everything.
+- `gemini-3.8-flash` chat can return 503 "high demand" for minutes; Groq is the default.
 - Only Python 3.13 installed locally; code targets ≥3.11 (Docker image will be 3.11).
 
 ## Status
-- Phase order (plan updated 2026-12-01/02): 0 setup, 1 Rsum, 2 write path, 3 read path, 4a backend API, 4b core UI, **★ Review 1 (~40%): freeze branch `review-1`**, 4c full UI + Docker, 5 eval harness (build only), 6 demo polish, **7 all metric/benchmark runs + analysis + report**. Phases 0-6 are verified by unit tests and functional checks only.
-- Live mode: one `live` profile per user, memory written automatically on chat switch/new chat, 30 min idle, or "Save to memory now". Lab: explicit End/Next session, sandbox `lab` profiles; Live and Lab never share memory.
-- Done: Phase 0 (`chore/phase0-setup`), Phase 1 (`feat/phase1-rsum-baseline`), Phase 2 (`feat/phase2-memory-store`), Phase 3 (`feat/phase3-read-path`, 78 tests). Branches are stacked; worktree `../chain-rsum-phase2` holds phase2/3.
-- Pending functional live checks (Groq): `scripts.write_demo` on Health/Work + 1 CareCall dialogue; `scripts.demo_scenario --engines rsum,chainrsum` (A/B/C).
-- Kept for Phase 7: pilot benchmark `data/runs/msc-s5-n10-paper-openai_gpt-oss-120b/` (9 dialogs, paper style; Rsum F1 9.29 vs context-only 8.42, difference not significant). Resume with `eval.runner --n 10 --style paper`; chat-style run not started.
-- Neighbour judgements are one P_nbr call per candidate (verbatim prompt); batching (plan §3.1) is a possible optimisation if quota is tight.
-- Plan-fit review (2026-12-02): Phases 0-3 fit the Live/Lab plan. Fixed: shared in-memory DB across threads, atomic version assignment + per-profile write lock, `judge_log.profile` deleted with "Delete my memory".
-- **Phase 4a checklist** (gaps the existing backend does not cover yet):
-  1. Streaming: adapters only return full text; add `chat_stream` (OpenAI-compat `stream=true`, Gemini `streamGenerateContent?alt=sse`) and an engine `generate_stream`; cache the final text.
-  2. Model registry: `make_llm` lists models on every call; cache live lists (TTL ~10 min) and pool clients; mark models that 404 on use as unavailable (Gemini lists some).
-  3. Size limits for real chats: trim current-chat context for P_r; chunk long sessions in the write path (one request must stay under Groq's 8k tokens/min); Live re-writes send only turns added since the last write.
-  4. Service layer: profile ids `live:<user_id>` and `lab:<user_id>:<name>`; engines rebuilt per request from the store (Rsum via `engine_state`); background write queue using `MemoryStore.profile_lock`; surface `LLMError.daily` to the UI.
-  5. Lab Compare: one lab profile holds both Rsum state and ChainRsum chains from the same transcript; all ChainRsum variants read the same store (variants only change the read path).
-  6. Privacy wording in the UI: deleting a chat does not delete memory already learned from it ("Delete my memory" does); `llm_cache` keeps prompt/response text locally.
-- Next: Phase 4a then 4b, then stop for Review 1 — only when the user says to start.
+- Phase order (plan §6, §6c): 0 setup, 1 Rsum, 2 write path, 3 read path, 4a backend API, 4b core UI, **★ Review 1 (~40%): freeze branch + tag `review-1`**, 4c full UI + Docker, 5 eval harness (build only), 6 demo polish, **7 all metric runs + analysis + report**. Phases 0-6 are verified by unit tests and functional checks only.
+- Done: Phases 0-3, 4a (API, 102 backend tests) and 4b (UI) on stacked branches; current branch `feat/phase4-web-app`.
+- Live checks done 2026-12-02: write path on Health/Work and CareCall #0 (OK); A/B/C: Rsum A✓ B✓ C✓(injects all); ChainRsum A✗ (outdated anchor) B✓ C✓ (no memory).
+- **Waiting on the user before freezing `review-1`:** decide whether to fix the outdated-anchor problem (and the P_m fabrication) before the review demo.
+- Kept for Phase 7: pilot benchmark `data/runs/msc-s5-n10-paper-openai_gpt-oss-120b/` (9 dialogs, paper style; Rsum F1 9.29 vs context-only 8.42, not significant).
+- Next after Review 1: Phase 4c — only when the user says to start.
