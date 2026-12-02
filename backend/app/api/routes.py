@@ -6,7 +6,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
-from ..presets import PRESETS
+from ..presets import list_presets
 from ..services import auth as auth_svc
 from .deps import COOKIE, current_user, guard, services, stream
 
@@ -179,8 +179,7 @@ def delete_profile(profile_id: str, user: dict = Depends(current_user), svc=Depe
 
 @router.get("/lab/presets")
 def presets(user: dict = Depends(current_user)):
-    return [{"id": p["id"], "title": p["title"], "sessions": len(p["sessions"]),
-             "questions": p["questions"]} for p in PRESETS.values()]
+    return list_presets()
 
 
 @router.post("/lab/presets/{preset_id}/load")

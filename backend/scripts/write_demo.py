@@ -18,7 +18,7 @@ from app.llm.meter import metered
 from app.memory.store import MemoryStore
 from app.pipeline.config import ChainRsumConfig
 from app.pipeline.writer import write_session
-from app.presets import PRESETS
+from app.presets import get_preset
 from app.trace import Trace
 
 if sys.platform == "win32":
@@ -67,7 +67,10 @@ def main() -> int:
         sample = load_dataset(a.dataset, n=a.index + 1)[a.index]
         sessions, title = sample.past_sessions, sample.id
     else:
-        sessions, title = PRESETS[a.preset]["sessions"], a.preset
+        preset = get_preset(a.preset)
+        if preset is None:
+            raise SystemExit(f"unknown or unavailable preset {a.preset!r}")
+        sessions, title = preset["sessions"], a.preset
 
     llm, emb = make_llm(a.provider, a.model), make_embedder()
     store = MemoryStore(Database(":memory:"), profile=title, embed_model=emb.model)

@@ -27,7 +27,7 @@ from ..engines.base import Reply
 from ..llm.base import LLMError
 from ..llm.cache import replay_only
 from ..memory.store import MemoryStore
-from ..presets import PRESETS
+from ..presets import get_preset
 from ..trace import Trace
 from .appdb import init_app_tables, live_profile_id
 from .models import ModelRegistry
@@ -506,7 +506,7 @@ class ChatService:
                     model: str | None = None, replay: bool = False) -> Iterator[dict]:
         """Lab: new sandbox profile with the preset's sessions written to Rsum and
         ChainRsum, plus an empty chat for the next session (e.g. questions A/B/C)."""
-        preset = PRESETS.get(preset_id)
+        preset = get_preset(preset_id)
         if preset is None:
             raise NotFound("preset not found")
         llm = self.registry.get(provider, model)

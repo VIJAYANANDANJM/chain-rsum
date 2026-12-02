@@ -406,11 +406,12 @@ def test_eval_api_estimate_start_progress_results(client):
     assert c.post("/api/eval/estimate", json={**params, "engines": ["nope"]}).status_code == 400
 
     rid = c.post("/api/eval/runs", json=params).json()["run_id"]
-    for _ in range(200):
+    deadline = _t.time() + 60   # background thread; generous for slow machines
+    while _t.time() < deadline:
         run = c.get(f"/api/eval/runs/{rid}").json()
         if run["status"] in ("done", "error", "quota", "stopped"):
             break
-        _t.sleep(0.05)
+        _t.sleep(0.1)
     assert run["status"] == "done", run
     assert run["summary"]["task"] == "qa" and set(run["summary"]["engines"]) == {"rsum", "bm25"}
     assert run["progress"]["done"] == run["progress"]["total"] == 4

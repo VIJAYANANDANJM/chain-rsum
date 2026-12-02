@@ -16,7 +16,7 @@ from app.dialogue import USER, Turn
 from app.engines import make_engine
 from app.llm.factory import make_embedder, make_llm
 from app.llm.meter import metered
-from app.presets import PRESETS
+from app.presets import get_preset
 from app.trace import Trace
 
 if sys.platform == "win32":
@@ -36,7 +36,9 @@ def main() -> int:
     ap.add_argument("--style", default="paper", choices=["paper", "chat"])
     a = ap.parse_args()
 
-    preset = PRESETS[a.preset]
+    preset = get_preset(a.preset)
+    if preset is None:
+        raise SystemExit(f"unknown or unavailable preset {a.preset!r}")
     llm = make_llm(a.provider, a.model)
     emb = make_embedder() if "chainrsum" in a.engines else None
     print(f"model: {llm.provider}/{llm.model}" + (f" | embeddings: {emb.model}" if emb else "") + "\n")
