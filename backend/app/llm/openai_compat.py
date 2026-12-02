@@ -7,12 +7,13 @@ from __future__ import annotations
 
 import json
 import time
+from typing import Iterator
 
 import httpx
 import numpy as np
 
 from .base import ChatResult, LLMError, Message
-from .retry import RateLimiter, estimate_tokens, request_with_retry
+from .retry import RateLimiter, estimate_tokens, request_with_retry, stream_sse
 
 
 class OpenAICompatClient:
@@ -43,8 +44,7 @@ class OpenAICompatClient:
             return messages
         return [{"role": "system", "content": "Respond with valid JSON only."}, *messages]
 
-    def chat(self, messages: list[Message], temperature: float = 0.0,
-             json_mode: bool = False, max_tokens: int | None = None) -> ChatResult:
+    def _payload(self, messages, temperature, json_mode, max_tokens) -> dict:
         payload: dict = {
             "model": self.model,
             "messages": self._prepare_messages(messages, json_mode),
@@ -55,7 +55,11 @@ class OpenAICompatClient:
         if json_mode:
             payload["response_format"] = {"type": "json_object"}
         payload.update(self.extra_params)
+        return payload
 
+    def chat(self, messages: list[Message], temperature: float = 0.0,
+             json_mode: bool = False, max_tokens: int | None = None) -> ChatResult:
+        payload = self._payload(messages, temperature, json_mode, max_tokens)
         t0 = time.perf_counter()
         resp = request_with_retry(self._http, "POST", f"{self.base_url}/chat/completions",
                                   json=payload, limiter=self._limiter,
@@ -74,6 +78,33 @@ class OpenAICompatClient:
             completion_tokens=int(usage.get("completion_tokens") or 0),
             latency_s=latency, raw=data,
         )
+
+    def chat_stream(self, messages: list[Message], temperature: float = 0.0,
+                    max_tokens: int | None = None) -> Iterator[str | ChatResult]:
+        """Yield text chunks as they arrive, then one final ChatResult (full text + usage)."""
+        payload = self._payload(messages, temperature, False, max_tokens) | {"stream": True}
+        t0 = time.perf_counter()
+        parts: list[str] = []
+        usage: dict = {}
+        model = self.model
+        for data in stream_sse(self._http, f"{self.base_url}/chat/completions", json=payload,
+                               limiter=self._limiter, max_retries=self._max_retries,
+                               tokens=estimate_tokens(payload["messages"], max_tokens)):
+            try:
+                obj = json.loads(data)
+            except json.JSONDecodeError:
+                continue
+            model = obj.get("model", model)
+            usage = obj.get("usage") or (obj.get("x_groq") or {}).get("usage") or usage
+            for ch in obj.get("choices") or []:
+                piece = (ch.get("delta") or {}).get("content")
+                if piece:
+                    parts.append(piece)
+                    yield piece
+        yield ChatResult(text="".join(parts).strip(), provider=self.provider, model=model,
+                         prompt_tokens=int(usage.get("prompt_tokens") or 0),
+                         completion_tokens=int(usage.get("completion_tokens") or 0),
+                         latency_s=time.perf_counter() - t0)
 
     @property
     def cache_tag(self) -> str:

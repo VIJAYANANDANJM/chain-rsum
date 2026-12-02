@@ -12,7 +12,7 @@ import random
 import threading
 import time
 from collections import deque
-from typing import Callable
+from typing import Callable, Iterator
 
 import httpx
 
@@ -142,6 +142,52 @@ def request_with_retry(
             attempt += 1
             continue
         raise LLMError(f"HTTP {resp.status_code}: {_error_message(resp)}", status=resp.status_code)
+
+
+def stream_sse(client: httpx.Client, url: str, *, limiter: RateLimiter | None,
+               max_retries: int = 4, tokens: int = 0, **kwargs) -> Iterator[str]:
+    """POST and yield the `data:` payloads of a Server-Sent-Events response.
+
+    Transient errors are retried only *before* the first payload is yielded, so a
+    retry can never duplicate text already shown. Daily quotas raise immediately
+    (streaming is only used interactively). "[DONE]" ends the stream.
+    """
+    attempt = 0
+    yielded = False
+    while True:
+        if limiter:
+            limiter.acquire(tokens)
+        try:
+            with client.stream("POST", url, **kwargs) as resp:
+                if resp.status_code >= 400:
+                    resp.read()
+                    if resp.status_code == 429 and is_daily_quota(resp):
+                        raise LLMError(f"daily quota exhausted: {_error_message(resp)}",
+                                       status=429, daily=True)
+                    if resp.status_code in RETRYABLE_STATUS and attempt < max_retries:
+                        delay = (_retry_after_seconds(resp) or min(2 ** (attempt + 1), 60)) \
+                            + random.uniform(0, 0.5)
+                        log.warning("HTTP %s (stream); retrying in %.1fs", resp.status_code, delay)
+                        time.sleep(delay)
+                        attempt += 1
+                        continue
+                    raise LLMError(f"HTTP {resp.status_code}: {_error_message(resp)}",
+                                   status=resp.status_code)
+                for line in resp.iter_lines():
+                    if not line.startswith("data:"):
+                        continue
+                    data = line[5:].strip()
+                    if data == "[DONE]":
+                        return
+                    if data:
+                        yielded = True
+                        yield data
+                return
+        except httpx.HTTPError as e:
+            if yielded or attempt >= max_retries:
+                raise LLMError(f"stream interrupted: {type(e).__name__}") from None
+            time.sleep(min(2 ** attempt, 30) + random.uniform(0, 0.5))
+            attempt += 1
 
 
 # Max total seconds one request may wait for a *daily* quota to refill. 0 = fail fast

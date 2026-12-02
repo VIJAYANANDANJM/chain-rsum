@@ -18,7 +18,7 @@ from ..pipeline.context import build_prompt, dedupe, render_memory
 from ..pipeline.searcher import search
 from ..pipeline.writer import write_session
 from ..trace import Trace
-from .base import MemoryEngine, Retrieval, clean_response
+from .base import MemoryEngine, Retrieval
 
 
 class ChainRsumEngine(MemoryEngine):
@@ -63,10 +63,10 @@ class ChainRsumEngine(MemoryEngine):
                    nodes=[i["node_id"] for i in ret.items], stop_reason=res.stop_reason)
         return ret
 
-    def generate(self, context: list[Turn], retrieval: Retrieval, trace: Trace) -> str:
-        prompt = build_prompt(retrieval.memory_text or "none", context)
-        r = self.llm.chat(self._response_messages(prompt), temperature=0.0, purpose="P_r")
-        return clean_response(r.text)
+    response_purpose = "P_r"
+
+    def response_prompt(self, context: list[Turn], retrieval: Retrieval) -> str:
+        return build_prompt(retrieval.memory_text or "none", context)
 
     # ---- persistence ------------------------------------------------------
     def get_state(self) -> dict:
