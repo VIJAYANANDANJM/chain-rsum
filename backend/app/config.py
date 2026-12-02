@@ -31,6 +31,12 @@ class Settings(BaseSettings):
     # (gpt-oss on Groq: low|medium|high). Empty = provider default.
     llm_reasoning_effort: str = ""
 
+    # --- Evaluation judge (Phase 5): a different model from the generator ---
+    # gemini-3.5-flash-lite: fastest working Flash-Lite on 2026-12-02 (~1.5 s); a fixed
+    # version (not "-latest") so results stay reproducible.
+    judge_provider: str = "gemini"
+    judge_model: str = "gemini-3.5-flash-lite"
+
     # --- Embeddings ---------------------------------------------------------
     # provider: gemini | local | ollama | openai_compat
     embed_provider: str = "gemini"
