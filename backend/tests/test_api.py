@@ -218,6 +218,7 @@ def test_live_save_now_and_rewrite_only_new_messages(client):
     assert done["nodes"] == ["Work#2"] and done["session_id"].endswith(".s2")
     chain = c.get("/api/memory").json()["chains"]["Work"]
     assert "promoted" in chain[1]["text"] and "promoted" not in chain[0]["text"]
+    assert all(n["created_at"] for n in chain)  # shown as "Saved …" on the My memory page
 
 
 def test_idle_sweep_writes_inactive_chats(client):

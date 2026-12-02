@@ -102,7 +102,8 @@ class MemoryStore:
     def _row_to_node(self, r) -> Node:
         return Node(category=r["category"], version=r["version"], session_id=_sid(r["session_id"]),
                     text=r["text"], delta=r["delta"], embedding=_vec(r["embedding"]),
-                    source_refs=json.loads(r["source_refs"]), shared_with=json.loads(r["shared_with"]))
+                    source_refs=json.loads(r["source_refs"]), shared_with=json.loads(r["shared_with"]),
+                    created_at=r["created_at"])
 
     def chain(self, category: str) -> list[Node]:
         """All versions of one category, oldest first."""

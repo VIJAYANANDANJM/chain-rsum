@@ -1,4 +1,4 @@
-import { Check, FlaskConical, LogOut, Moon, MoreHorizontal, Pencil, Plus, Search, Sun, Trash2 } from "lucide-react";
+import { Brain, Check, FlaskConical, LogOut, Moon, MoreHorizontal, Pencil, Plus, Search, Sun, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Chat, LabProfile, Mode, Preset, User } from "../lib/types";
 import { cx, groupChats } from "../lib/util";
@@ -26,6 +26,8 @@ export interface SidebarProps {
   presets: Preset[];
   onLoadPreset: (id: string) => void;
   presetStatus: string | null;
+  memoryActive: boolean;
+  onOpenMemory: () => void;
 }
 
 export function Sidebar(p: SidebarProps) {
@@ -71,6 +73,15 @@ export function Sidebar(p: SidebarProps) {
           </div>
         ))}
       </div>
+      {p.mode === "live" && (
+        <div className="px-2 pb-2">
+          <button onClick={p.onOpenMemory} aria-current={p.memoryActive ? "page" : undefined}
+            className={cx("flex h-9 w-full items-center gap-2 rounded-lg px-2 text-[13px] cursor-pointer",
+              p.memoryActive ? "bg-panel-2 font-medium" : "text-muted hover:bg-panel-2 hover:text-fg")}>
+            <Brain className="size-4" /> My memory
+          </button>
+        </div>
+      )}
       <AccountMenu {...p} />
     </nav>
   );

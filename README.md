@@ -97,6 +97,9 @@ Ready when you see `Local: http://localhost:5173/`. The first start can take abo
    - In the new chat, ask *"What should I cook tonight?"*. The reply has a **"Memory used"** chip; click it to
      see which memories were used.
    - The model picker above the message box switches between Groq and Gemini models.
+   - **My memory** (bottom of the sidebar) shows everything saved about you, grouped by topic. Each topic shows its
+     current version, when it was saved and which chat it came from; *Show earlier versions* reveals the history.
+     **Export my data** downloads your chats and memory as JSON; **Delete my memory** wipes it (chats stay).
 3. **Lab mode** (toggle at the top of the sidebar):
    - Click **Load demo: Health / Work**. This writes two sessions into both Rsum and ChainRsum (about 30 s).
    - Click the suggested questions. **Compare** shows Rsum and ChainRsum side by side.
@@ -116,7 +119,7 @@ Ready when you see `Local: http://localhost:5173/`. The first start can take abo
 | Symptom | Fix |
 |---|---|
 | Frontend shows "Could not reach the server" / login fails | Backend isn't running. Start terminal 1 and check http://127.0.0.1:8000/api/health |
-| `address already in use` / port 8000 or 5173 busy | Another copy is still running. Close it, or start on another port: backend `--port 8001` (then change the proxy target in `frontend/vite.config.ts`), frontend `npm run dev -- --port 5174` |
+| `address already in use` / port 8000 or 5173 busy | Another copy is still running. Close it, or use other ports: backend `--port 8001`, then the frontend with `$env:CHAINRSUM_API="http://127.0.0.1:8001"; npm run dev -- --port 5174` (PowerShell) or `CHAINRSUM_API=http://127.0.0.1:8001 npm run dev -- --port 5174` (bash) |
 | Reply says the model reached its **daily free limit** | Groq allows ~200k tokens/day per model. Pick another model in the picker (e.g. another Groq model or `gemini-3.8-flash`) |
 | Gemini model shows **unavailable** or 503 "high demand" | Some listed Gemini models don't work for new accounts, and the service is sometimes overloaded. Use a Groq model |
 | Memory notifications never appear | Embeddings need `GOOGLE_API_KEY` in `.env`. Check the backend terminal for errors |

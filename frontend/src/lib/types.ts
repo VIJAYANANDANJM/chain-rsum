@@ -106,6 +106,7 @@ export interface Node {
   text: string;
   delta: string;
   shared_with: string[];
+  created_at: string;
 }
 
 export interface MemoryView {

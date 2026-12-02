@@ -9,6 +9,7 @@ import { cx, engineLabel, nodeLabel, store } from "../lib/util";
 import { Composer } from "./Composer";
 import { Conversation, type PendingReply } from "./Conversation";
 import { Inspector } from "./Inspector";
+import { MyMemory } from "./MyMemory";
 import { ModelPicker } from "./ModelPicker";
 import { Sidebar } from "./Sidebar";
 import { Button, IconButton, Toasts, type Toast } from "./ui";
@@ -30,6 +31,8 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
   const [engine, setEngine] = useState<string>(() => store.get("labEngine", "compare"));
   const [profileId, setProfileId] = useState<string | null>(() => store.get("labProfile", null));
   const [showInspector, setShowInspector] = useState(true);
+  const [view, setView] = useState<"chat" | "memory">("chat"); // Live: chat or "My memory" page
+  const [memoryKey, setMemoryKey] = useState(0); // bumped when a memory write finishes
   useEffect(() => { document.documentElement.dataset.theme = theme; store.set("theme", theme); }, [theme]);
   useEffect(() => store.set("mode", mode), [mode]);
   useEffect(() => store.set("labEngine", engine), [engine]);
@@ -92,6 +95,7 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
       if ((prev === "queued" || prev === "writing") && c.write_status === "done") {
         const nodes = c.last_write?.nodes ?? [];
         if (nodes.length) toast(`Memory updated: ${nodes.map(nodeLabel).join(", ")}`, "ok");
+        setMemoryKey((k) => k + 1);
       } else if ((prev === "queued" || prev === "writing") && c.write_status === "error") {
         toast(c.last_write?.daily ? "Couldn't save memory: model's daily limit reached. It will retry later."
           : `Couldn't save memory: ${c.last_write?.error ?? "error"}`, "danger");
@@ -136,6 +140,7 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
   // ---------------------------------------------------------------- actions
   async function selectChat(id: number) {
     if (busy) return;
+    setView("chat");
     setActiveId(id);
     setPending(null);
     setSelectedId(null);
@@ -159,6 +164,7 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
 
   async function newChat(): Promise<Chat | null> {
     if (busy) return null;
+    setView("chat");
     const active = chats.find((c) => c.id === activeId);
     if (active && active.message_count === 0 && messages.length === 0) return active; // reuse empty chat
     const body = mode === "live" ? { mode } : { mode, profile_id: await ensureProfile() };
@@ -311,6 +317,7 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
 
   // ------------------------------------------------------------------ view
   const activeChat = chats.find((c) => c.id === activeId) ?? null;
+  const showMemory = mode === "live" && view === "memory";
   const profileName = profiles.find((p) => p.id === profileId)?.name;
   const inspectorMsg = useMemo(() => {
     const byId = messages.find((m) => m.id === selectedId);
@@ -363,7 +370,7 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
 
   return (
     <div className="flex h-full">
-      <Sidebar user={user} mode={mode} setMode={(m) => { if (!busy) setMode(m); }} chats={chats} activeId={activeId}
+      <Sidebar user={user} mode={mode} setMode={(m) => { if (!busy) { setMode(m); setView("chat"); } }} chats={chats} activeId={activeId}
         onSelect={selectChat} onNew={() => newChat().catch((e) => toast(String(e), "danger"))} q={q} setQ={setQ}
         onRename={renameChat} onDelete={deleteChat} onLogout={logout} theme={theme}
         toggleTheme={() => setTheme(theme === "light" ? "dark" : "light")}
@@ -373,14 +380,15 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
           setProfiles((l) => [...l, pr]);
           setProfileId(pr.id);
         }}
-        presets={presets} onLoadPreset={loadPreset} presetStatus={presetStatus} />
+        presets={presets} onLoadPreset={loadPreset} presetStatus={presetStatus}
+        memoryActive={view === "memory"} onOpenMemory={() => setView("memory")} />
 
       <main className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-12 shrink-0 items-center gap-2 border-b border-line px-4">
           <h2 className="min-w-0 flex-1 truncate text-[14px] font-medium">
-            {activeChat?.title ?? (mode === "live" ? "New chat" : "Lab")}
+            {showMemory ? "My memory" : activeChat?.title ?? (mode === "live" ? "New chat" : "Lab")}
           </h2>
-          {mode === "live" && activeChat && activeChat.unwritten > 0 && (
+          {mode === "live" && !showMemory && activeChat && activeChat.unwritten > 0 && (
             <Button size="sm" variant="ghost" onClick={endSession} loading={ending} title="Write this chat to memory now">
               <BookmarkCheck className="size-4" /> Save to memory
             </Button>
@@ -404,12 +412,19 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
           )}
         </header>
         <div className="flex-1 overflow-y-auto scroll-thin">
-          <Conversation messages={messages} pending={pending} pendingUser={pendingUser} mode={mode}
-            selectedId={inspectorMsg?.id ?? null} onSelect={setSelectedId} empty={empty} />
+          {showMemory ? (
+            <MyMemory chats={chats} refreshKey={memoryKey} onBack={() => setView("chat")}
+              onOpenChat={(id) => { selectChat(id); }} toast={toast} />
+          ) : (
+            <Conversation messages={messages} pending={pending} pendingUser={pendingUser} mode={mode}
+              selectedId={inspectorMsg?.id ?? null} onSelect={setSelectedId} empty={empty} />
+          )}
         </div>
-        <Composer onSend={send} onStop={() => abortRef.current?.abort()} busy={busy} toolbar={toolbar}
-          suggestions={suggestions}
-          placeholder={mode === "live" ? "Message ChainRsum" : `Message ${engine === "compare" ? "both engines" : engineLabel(engine)}`} />
+        {!showMemory && (
+          <Composer onSend={send} onStop={() => abortRef.current?.abort()} busy={busy} toolbar={toolbar}
+            suggestions={suggestions}
+            placeholder={mode === "live" ? "Message ChainRsum" : `Message ${engine === "compare" ? "both engines" : engineLabel(engine)}`} />
+        )}
       </main>
 
       {mode === "lab" && showInspector && (

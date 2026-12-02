@@ -57,7 +57,9 @@ backend/
 frontend/                Vite + React 19 + TS + Tailwind 4
   src/index.css          ALL theme colours (CSS variables, light + dark)
   src/lib/               api.ts (fetch + SSE reader), types.ts, util.ts
-  src/components/        Shell (state), Sidebar, Conversation, Composer, ModelPicker, MemoryChip, Inspector, AuthPage, ui
+  src/components/        Shell (state), Sidebar, Conversation, Composer, ModelPicker, MemoryChip, Inspector,
+                         MyMemory (Live memory page), AuthPage, ui
+  vite.config.ts         /api proxy -> $CHAINRSUM_API (default http://127.0.0.1:8000)
 data/                    git-ignored: sqlite db, datasets, runs
 ```
 Planned: 4c (My memory page, Write trace/Rsum/Stats tabs, Cached replay, Docker), BM25 baseline, LoCoMo loader, BERTScore/LLM judge, Eval page.
@@ -122,6 +124,7 @@ The chat/decision provider+model is selectable per request (`make_llm(provider, 
 ## Status
 - Phase order (plan §6, §6c, §6d): 0 setup, 1 Rsum, 2 write path, 3 read path, 4a backend API, 4b core UI, **★ Review 1 (~40%): freeze branch + tag `review-1`**, 4c full UI + Docker, 4d dynamic hierarchical categories, 5 eval harness (build only), 6 demo polish, **7 all metric runs + analysis + report**. Phases 0-6 are verified by unit tests and functional checks only.
 - Done: Phases 0-3, 4a (API, 102 backend tests) and 4b (UI) on stacked branches; current branch `feat/phase4-web-app`.
+- Pulled forward from 4c at the user's request (2026-12-02): Live **My memory** page (topics, current version, history, saved time + source chat link, export, delete). Nodes now carry `created_at`.
 - Live checks done 2026-12-02: write path on Health/Work and CareCall #0 (OK); A/B/C: Rsum A✓ B✓ C✓(injects all); ChainRsum A✗ (outdated anchor) B✓ C✓ (no memory).
 - Design update approved 2026-12-02 (docs/design/2026-12-02_retrieval-and-hierarchy-update.md; plan §6d): D1 keep reflective loop, D2 top-k ∪ newest start, D3 grounded P_m, D4 hierarchical categories as Phase 4d.
 - **Before freezing `review-1`:** get k from the user (proposed 2), implement D2 + D3 (+ variants V9-spec, updated V11, tests), re-run the live A/B/C check, warm the cache, then freeze.
