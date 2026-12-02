@@ -45,6 +45,19 @@ class NewProfile(BaseModel):
     name: str = Field(default="Sandbox", max_length=60)
 
 
+class EvalParams(BaseModel):
+    dataset: Literal["probes", "locomo", "msc", "carecall"]
+    engines: list[str] = Field(min_length=1, max_length=12)
+    n: int = Field(default=5, ge=1, le=1000)
+    max_items: int = Field(default=0, ge=0, le=10000)   # questions (qa) or targets (response) per sample
+    categories: list[str] | None = None
+    style: Literal["paper", "chat"] = "paper"
+    reviewed_only: bool = False
+    provider: str | None = None
+    model: str | None = None
+    quota_wait_hours: float = Field(default=1.0, ge=0, le=24)
+
+
 class PresetLoad(BaseModel):
     provider: str | None = None
     model: str | None = None
@@ -206,6 +219,63 @@ def stats(profile_id: str | None = None, user: dict = Depends(current_user), svc
 @router.get("/export")
 def export(user: dict = Depends(current_user), svc=Depends(services)):
     return svc.export(user)
+
+
+# -------------------------------------------------------------------- eval
+def _ev(request: Request):
+    return request.app.state.evals
+
+
+def _eval_guard(fn, *a):
+    from ..services.evals import EvalError
+    try:
+        return fn(*a)
+    except EvalError as e:
+        raise HTTPException(400, str(e)) from None
+    except LookupError as e:
+        raise HTTPException(404, str(e)) from None
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from None
+
+
+@router.get("/eval/options")
+def eval_options(request: Request, user: dict = Depends(current_user)):
+    return _ev(request).options()
+
+
+@router.post("/eval/estimate")
+def eval_estimate(body: EvalParams, request: Request, user: dict = Depends(current_user)):
+    """Rough calls/tokens and days of free-tier quota. No API calls."""
+    return _eval_guard(_ev(request).estimate, body.model_dump())
+
+
+@router.get("/eval/runs")
+def eval_runs(request: Request, user: dict = Depends(current_user)):
+    return _ev(request).list()
+
+
+@router.post("/eval/runs")
+def eval_start(body: EvalParams, request: Request, user: dict = Depends(current_user)):
+    return _eval_guard(_ev(request).start, body.model_dump())
+
+
+@router.get("/eval/runs/{run_id}")
+def eval_get(run_id: str, request: Request, user: dict = Depends(current_user)):
+    return _eval_guard(_ev(request).get, run_id)
+
+
+@router.post("/eval/runs/{run_id}/stop")
+def eval_stop(run_id: str, request: Request, user: dict = Depends(current_user)):
+    _eval_guard(_ev(request).stop, run_id)
+    return {"ok": True}
+
+
+@router.get("/eval/runs/{run_id}/predictions.csv")
+def eval_csv(run_id: str, request: Request, user: dict = Depends(current_user)):
+    from fastapi.responses import Response as Raw
+    text = _eval_guard(_ev(request).csv, run_id)
+    return Raw(text, media_type="text/csv",
+               headers={"Content-Disposition": f'attachment; filename="{run_id}-predictions.csv"'})
 
 
 @router.get("/health")

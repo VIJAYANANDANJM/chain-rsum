@@ -391,3 +391,31 @@ def test_cached_replay(tmp_path):
     miss = send(c, b["id"], "Something never asked before", engine="rsum", replay=True)
     err = next(d for e, d in miss if e == "error")
     assert "Cached replay" in err["message"] and err["daily"] is False
+
+
+# ------------------------------------------------------------------ eval page
+def test_eval_api_estimate_start_progress_results(client):
+    import time as _t
+    c, app, _ = client
+    opts = c.get("/api/eval/options").json()
+    assert {d["id"] for d in opts["datasets"]} == {"probes", "locomo", "msc", "carecall"}
+    assert any(e["id"] == "chainrsum:V9-SPEC" for e in opts["engines"])
+    params = {"dataset": "probes", "engines": ["rsum", "bm25"], "n": 1, "max_items": 2}
+    est = c.post("/api/eval/estimate", json=params).json()
+    assert est["items"] == 2 and est["calls"] > 0
+    assert c.post("/api/eval/estimate", json={**params, "engines": ["nope"]}).status_code == 400
+
+    rid = c.post("/api/eval/runs", json=params).json()["run_id"]
+    for _ in range(200):
+        run = c.get(f"/api/eval/runs/{rid}").json()
+        if run["status"] in ("done", "error", "quota", "stopped"):
+            break
+        _t.sleep(0.05)
+    assert run["status"] == "done", run
+    assert run["summary"]["task"] == "qa" and set(run["summary"]["engines"]) == {"rsum", "bm25"}
+    assert run["progress"]["done"] == run["progress"]["total"] == 4
+    assert any(r["run_id"] == rid for r in c.get("/api/eval/runs").json())
+    csv = c.get(f"/api/eval/runs/{rid}/predictions.csv")
+    assert csv.status_code == 200 and csv.text.startswith("engine,") and "attachment" in csv.headers["content-disposition"]
+    assert c.get("/api/eval/runs/..%2Fsecret").status_code in (400, 404)
+    assert c.get("/api/eval/runs/does-not-exist").status_code == 404
