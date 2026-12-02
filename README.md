@@ -9,7 +9,7 @@ The app has two modes:
 - **Live**: ChainRsum as a real assistant. Your chats are in the sidebar; what matters is remembered across chats (memory is saved automatically when you switch chats or after 30 minutes idle).
 - **Lab**: research view. Compare Rsum and ChainRsum side by side, load the Health/Work demo, end sessions explicitly and inspect the retrieval trace and the versioned chains. Lab uses separate sandbox memory.
 
-> Status: **Phase 4b** (backend API + core web UI). Remaining: full UI + Docker (4c), evaluation harness (5), demo polish (6), experiments (7). See `CLAUDE.md` for the current state.
+> Status: **Phase 4c** (full web UI + Docker). Remaining: dynamic hierarchical categories (4d), evaluation harness (5), demo polish (6), experiments (7). See `CLAUDE.md` for the current state.
 
 ## Requirements
 - Python 3.11+ (Docker image uses 3.11)
@@ -103,7 +103,11 @@ Ready when you see `Local: http://localhost:5173/`. The first start can take abo
 3. **Lab mode** (toggle at the top of the sidebar):
    - Click **Load demo: Health / Work**. This writes two sessions into both Rsum and ChainRsum (about 30 s).
    - Click the suggested questions. **Compare** shows Rsum and ChainRsum side by side.
-   - The **Retrieval trace** and **Chains** tabs on the right show how ChainRsum searched its memory.
+   - The Inspector on the right: **Trace** (how ChainRsum searched memory for the selected reply), **Chains**
+     (versioned memory), **Rsum** (the paper's single summary and what it overwrote), **Writes** (what each
+     End session extracted and stored) and **Stats** (memory tokens, LLM calls, latency per engine).
+   - **Cached replay** (header switch) answers only from saved responses, so a rehearsed demo works even
+     when the free API limit is reached.
    - **End session** writes the current chat to memory; **Next session** starts a new one.
 
 > Known issue (fix approved, not yet implemented; see `docs/design/2026-12-02_retrieval-and-hierarchy-update.md`):
@@ -136,7 +140,27 @@ Runs are saved in `data/runs/<run_id>/` and resume automatically when re-run wit
 Optional offline embeddings: `pip install -r backend/requirements-local.txt` and set `EMBED_PROVIDER=local`.
 
 ## Setup: Docker route (for sharing)
-Coming in Phase 4c: `cp .env.example .env`, add your key, `docker compose up --build`, open http://localhost:3000.
+Needs [Docker Desktop](https://www.docker.com/products/docker-desktop/) running. No Python or Node install is needed.
+```bash
+git clone https://github.com/VIJAYANANDANJM/chain-rsum.git
+cd chain-rsum
+cp .env.example .env            # add your own GROQ_API_KEY and GOOGLE_API_KEY
+docker compose up --build       # first build takes a few minutes
+```
+Open **http://localhost:3000**. nginx serves the app and forwards `/api` to the backend container.
+
+| Task | Command |
+|---|---|
+| Stop | `Ctrl + C`, or `docker compose down` |
+| Run in the background | `docker compose up -d --build` |
+| Logs | `docker compose logs -f backend` |
+| Backend tests | `docker compose run --rm backend python -m pytest -q` |
+| Benchmark (Phase 7) | `docker compose run --rm backend python -m eval.runner --dataset msc --n 10 --engines rsum,chainrsum` |
+| Other port | `CHAINRSUM_PORT=8080 docker compose up` |
+
+Data (accounts, chats, memory, response cache) is stored in `./data` on your machine, so it survives rebuilds.
+
+> Never run `docker compose config` without `--quiet`: it prints the resolved `.env`, including your API keys.
 
 ## Project layout
 ```

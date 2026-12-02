@@ -57,8 +57,10 @@ backend/
 frontend/                Vite + React 19 + TS + Tailwind 4
   src/index.css          ALL theme colours (CSS variables, light + dark)
   src/lib/               api.ts (fetch + SSE reader), types.ts, util.ts
-  src/components/        Shell (state), Sidebar, Conversation, Composer, ModelPicker, MemoryChip, Inspector,
-                         MyMemory (Live memory page), AuthPage, ui
+  src/components/        Shell (state), Sidebar, Conversation, Composer, ModelPicker, MemoryChip,
+                         Inspector + InspectorTabs (Trace, Chains, Rsum, Writes, Stats), MyMemory (Live), AuthPage, ui
+  Dockerfile, nginx.conf multi-stage build -> nginx (serves dist, proxies /api)
+docker-compose.yml       backend + frontend; backend/Dockerfile (python:3.11-slim, /data volume, healthcheck)
   vite.config.ts         /api proxy -> $CHAINRSUM_API (default http://127.0.0.1:8000)
 data/                    git-ignored: sqlite db, datasets, runs
 ```
@@ -75,7 +77,7 @@ Raw datasets live in `data/raw/{msc,carecall,locomo}/` (download URLs in each lo
 - Benchmark: `../.venv/Scripts/python -m eval.runner --dataset msc --session 5 --n 20 --engines rsum,chainrsum,chainrsum:V4 [--style chat] [--max-targets K] [--run-id ID]` (same run id resumes)
 - Set `PYTHONIOENCODING=utf-8` on Windows when piping output (emoji in model replies).
 - Web app: `cd backend && ../.venv/Scripts/python -m uvicorn app.main:app --reload --port 8000` + `cd frontend && npm run dev` (http://localhost:5173, proxies /api). Frontend checks: `npx tsc -b && npx eslint src && npm run build`.
-- Docker: not built yet (Phase 4c).
+- Docker: `docker compose up --build` → http://localhost:3000 (nginx serves the app, proxies /api to `backend:8000` with buffering off for SSE; data in `./data` → `/data`, override `CHAINRSUM_DATA` / `CHAINRSUM_PORT`). Validate with `docker compose config --quiet`.
 
 ## Configuration
 `.env` at repo root (git-ignored; `.env.example` lists names). Current verified choice:
@@ -90,13 +92,14 @@ The chat/decision provider+model is selectable per request (`make_llm(provider, 
 - Variants (spec §9.4, adapted by D2): V1 latest_all, V2 all_nodes, V4 newest_selected, V6 start context only (no loop), V7 older-only expansion, V8 no shared jump, V9 = full (default: top-2 ∪ newest + reflective loop), V9-SPEC = spec original start (top-1, no newest), V10 no dedupe, V11 expansion without P_suf up to 4 nodes. V0 = engine `rsum`. Tests of loop mechanics use V9-SPEC.
 - Trace events (read): categories_selected, anchor{score}, sufficiency{step, sufficient, missing}, expand{node_id, via, added, reason}, shared_jump, stop_reason, dedupe, memory_injected, response.
 - JSON mode: P_sel and P_cat answer with JSON arrays, which Groq's JSON mode rejects (HTTP 400), so they run with `json_mode=False` (tolerant parser + retry); P_suf/P_nbr use JSON mode.
+- Cached replay (Lab): `replay: true` on send / end / preset load sets `app.llm.cache.replay_only` in the worker thread; a cache miss raises LLMError(REPLAY_MISS) instead of calling the provider. Every memory write is stored in `write_logs` (deleted with "Delete my memory").
 - Web app: SSE events from POST /chats/{id}/messages: user_message, trace{engine,...}, token{engine,text}, reply{engine,message}, error{engine,message,daily,model_status}, done. Memory session ids are `c<chat_id>.s<n>`; only messages after `chats.written_upto_id` are written.
 - Decision calls use `chat_json` (JSON mode, retry once restating schema, then caller's safe fallback). Read-path judge calls (P_sel, P_suf, P_nbr) must use `judge_json` so they are logged.
 - Prompts live verbatim in `app/prompts/*.txt` (spec §6; Rsum Tables 1–2), never inline in code; placeholders `${name}`.
 - Engines: `write(session)` after a session, `respond(context)` per user turn; all LLM calls pass `purpose=` for metering; final response call goes through `MemoryEngine._response_messages()` so the response style is identical across engines.
 - Eval protocol: evaluation session = session 5; past sessions 1–4 written to memory first. MSC: Speaker 1 = user, Speaker 2 = assistant, only Speaker 2 turns are targets (paper scored both speakers). CareCall: system = assistant.
 - Response style: `paper` (default, verbatim prompts) vs `chat` (adds prompts/style_chat.txt as a system message to every engine). Always report which one.
-- Secrets: never print, log, commit, or send keys to the browser. Error messages must not include URLs/headers with keys.
+- Secrets: never print, log, commit, or send keys to the browser. Error messages must not include URLs/headers with keys. Never run `docker compose config` without `--quiet` (it prints the resolved .env with the keys).
 - Git: work on branch **`develop`** (all remaining phases), one commit per feature. `review-1` (tag `v0.4-review1`) is frozen for Review 1 — never commit to it. The user merges `review-1` into `main` for Review 1 and `develop` into `main` at the end. Older `chore/…`/`feat/phase…` branches are history only.
 - UI naming: modes are "Live" and "Lab"; the cached-demo switch is the "Cached replay" toggle (never "Live/Replay").
 
@@ -128,5 +131,7 @@ The chat/decision provider+model is selectable per request (`make_llm(provider, 
 - Live checks done 2026-12-02: write path on Health/Work and CareCall #0 (OK); A/B/C: Rsum A✓ B✓ C✓(injects all); ChainRsum A✗ (outdated anchor) B✓ C✓ (no memory).
 - Design update approved 2026-12-02 (docs/design/2026-12-02_retrieval-and-hierarchy-update.md; plan §6d): D1 keep reflective loop, D2 top-k ∪ newest start, D3 grounded P_m, D4 hierarchical categories as Phase 4d.
 - **Review 1 frozen 2026-12-02** on branch `review-1` / tag `v0.4-review1` (Phases 0-4b + My memory), before D2/D3; demo guide `docs/REVIEW1_DEMO.md`.
-- D2 + D3 implemented on `develop` (108 backend tests). Next: 4c, 4d, 5, 6, 7 — each only when the user says to start.
+- D2 + D3 implemented on `develop`.
+- Phase 4c done on `develop` (110 backend tests): Inspector tabs Rsum / Writes / Stats, Cached replay, Docker (images not yet built here: Docker Desktop was not running — `docker compose up --build` still to be verified).
+- Next: 4d (dynamic hierarchical categories), then 5, 6, 7 — each only when the user says to start.
 - Kept for Phase 7: pilot benchmark `data/runs/msc-s5-n10-paper-openai_gpt-oss-120b/` (9 dialogs, paper style; Rsum F1 9.29 vs context-only 8.42, not significant).
