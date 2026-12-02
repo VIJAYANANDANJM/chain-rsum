@@ -86,8 +86,8 @@ The chat/decision provider+model is selectable per request (`make_llm(provider, 
 ## Conventions
 - All LLM calls go through `make_llm()` → `CachedLLM.chat(..., purpose=...)`; temperature 0 for decisions and generation.
 - Write path: facts are assigned to an existing category by exact name, else merged if cosine(name+example facts) >= γ, else a new chain. Nodes are only ever appended (`MemoryStore.append` assigns version); categories without new facts get no node.
-- Read path: P_sel ([] = no memory) -> cosine anchor per selected chain -> loop {P_suf; if NO expand neighbours (P_nbr per candidate); if chains exhausted follow shared_with} -> dedupe -> P_r with only retrieved nodes. Stop reasons: sufficient, exhausted, t_max, fixed_k, anchor_only, no_categories, no_memory. Fallbacks: P_sel -> all categories, P_suf -> NO, P_nbr -> don't add.
-- Variants (spec §9.4): V1 latest_all, V2 all_nodes, V4 newest_selected, V6 anchor only, V7 older-only expansion, V8 no shared jump, V9 = full (default), V10 no dedupe, V11 fixed k=3 instead of P_suf. V0 = engine `rsum`.
+- Read path: P_sel ([] = no memory) -> start context per selected chain = top-k cosine ∪ newest (roles anchor/newest) -> loop {P_suf; if NO expand neighbours (P_nbr per candidate); if chains exhausted follow shared_with} -> dedupe -> P_r with only retrieved nodes. Stop reasons: sufficient, exhausted, t_max, fixed_k, anchor_only, no_categories, no_memory. Fallbacks: P_sel -> all categories, P_suf -> NO, P_nbr -> don't add.
+- Variants (spec §9.4, adapted by D2): V1 latest_all, V2 all_nodes, V4 newest_selected, V6 start context only (no loop), V7 older-only expansion, V8 no shared jump, V9 = full (default: top-2 ∪ newest + reflective loop), V9-SPEC = spec original start (top-1, no newest), V10 no dedupe, V11 expansion without P_suf up to 4 nodes. V0 = engine `rsum`. Tests of loop mechanics use V9-SPEC.
 - Trace events (read): categories_selected, anchor{score}, sufficiency{step, sufficient, missing}, expand{node_id, via, added, reason}, shared_jump, stop_reason, dedupe, memory_injected, response.
 - JSON mode: P_sel and P_cat answer with JSON arrays, which Groq's JSON mode rejects (HTTP 400), so they run with `json_mode=False` (tolerant parser + retry); P_suf/P_nbr use JSON mode.
 - Web app: SSE events from POST /chats/{id}/messages: user_message, trace{engine,...}, token{engine,text}, reply{engine,message}, error{engine,message,daily,model_status}, done. Memory session ids are `c<chat_id>.s<n>`; only messages after `chats.written_upto_id` are written.
@@ -106,7 +106,7 @@ The chat/decision provider+model is selectable per request (`make_llm(provider, 
 - LLM response cache keyed on (provider, model, messages, params): free-tier quota + reproducible runs + demo Replay.
 - No training now; judge_log from day one so a local judge can be distilled later (summarizer stays an API LLM).
 - Reflective search (P_suf + P_nbr expansion + shared jump) is the core contribution and must stay in the main system (user, 2026-12-02). Fixed-context reading is only the V11 ablation.
-- Approved 2026-12-02 (docs/design note): D2 read starts from top-k similar ∪ newest version per chain (k pending, proposed 2); D3 grounded P_m line ("use only… do not add details"; Rsum prompts stay verbatim); D4 dynamic hierarchical categories = Phase 4d after Review 1.
+- Approved 2026-12-02 (docs/design note): D2 read starts from top-k similar ∪ newest version per chain (**implemented, k=2**); D3 grounded P_m line ("use only… do not add details"; Rsum prompts stay verbatim; **implemented**); D4 dynamic hierarchical categories = Phase 4d.
 
 ## Known issues
 - Gemini lists models that 404 for new users (e.g. `gemini-2.5-flash`); first `gemini-3.8-flash` call can take ~45 s (cold start). Check with `check_providers` before trusting a model.
@@ -114,8 +114,8 @@ The chat/decision provider+model is selectable per request (`make_llm(provider, 
 - gpt-oss with the verbatim paper prompts writes ~200-word Markdown replies vs ~24-word MSC references, roughly halving F1/BLEU; `--style chat` fixes length. Paper numbers came from gpt-3.5-turbo-0301.
 - Health/Work preset: with gpt-oss-120b, Rsum's rewritten memory kept "analyst ... promoted to manager", so Rsum answers question B correctly (2 short sessions don't trigger overwrite loss). Plan expected Rsum to fail B — open question for the user.
 - Groq free tier per model: 1000 requests/day, 8000 tokens/min and **200k tokens/day** (≈100-130 replies/day). Daily-cap 429s are detected (`LLMError.daily`); the runner waits up to `--quota-wait-hours`, the app should fail fast.
-- **Anchor can pick an outdated version** (live check 2026-12-02): for "What should I cook tonight?" ChainRsum anchored Diet v1 (meat) over v2 (vegetarian) by cosine, P_suf accepted it, and it suggested steak; Rsum answered correctly. Fix approved: D2 (top-k ∪ newest) — not implemented yet.
-- **P_m adds unstated details** (fabrication): e.g. "bank analyst" became "assesses credit risk, prepares reports, supervises a team". Fix approved: D3 grounded P_m line — not implemented yet.
+- **Outdated anchor** (live check 2026-12-02, spec start): ChainRsum anchored Diet v1 (meat) over v2 (vegetarian) and suggested steak. Fixed by D2 on `develop`; still present on `review-1` and in variant V9-SPEC.
+- **P_m adds unstated details** (fabrication), e.g. "bank analyst" → "assesses credit risk, supervises a team". D3 grounding line added on `develop`; effect to be measured in the Phase 7 memory audit.
 - **Subtopic crowding:** flat categories absorb subtopics (CareCall: Diet/Appetite/Activity merged into Health). Planned fix: D4 / Phase 4d.
 - Rule-based `delta` is often the whole new text because P_m rephrases everything.
 - `gemini-3.8-flash` chat can return 503 "high demand" for minutes; Groq is the default.
@@ -128,5 +128,5 @@ The chat/decision provider+model is selectable per request (`make_llm(provider, 
 - Live checks done 2026-12-02: write path on Health/Work and CareCall #0 (OK); A/B/C: Rsum A✓ B✓ C✓(injects all); ChainRsum A✗ (outdated anchor) B✓ C✓ (no memory).
 - Design update approved 2026-12-02 (docs/design/2026-12-02_retrieval-and-hierarchy-update.md; plan §6d): D1 keep reflective loop, D2 top-k ∪ newest start, D3 grounded P_m, D4 hierarchical categories as Phase 4d.
 - **Review 1 frozen 2026-12-02** on branch `review-1` / tag `v0.4-review1` (Phases 0-4b + My memory), before D2/D3; demo guide `docs/REVIEW1_DEMO.md`.
-- **Next on `develop`:** get k from the user (proposed 2), implement D2 + D3 (+ variants V9-spec, updated V11, tests), re-run the live A/B/C check; then 4c, 4d, 5, 6, 7 — each only when the user says to start.
+- D2 + D3 implemented on `develop` (108 backend tests). Next: 4c, 4d, 5, 6, 7 — each only when the user says to start.
 - Kept for Phase 7: pilot benchmark `data/runs/msc-s5-n10-paper-openai_gpt-oss-120b/` (9 dialogs, paper style; Rsum F1 9.29 vs context-only 8.42, not significant).

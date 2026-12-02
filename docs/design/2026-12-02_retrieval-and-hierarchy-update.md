@@ -1,7 +1,7 @@
 # Design update — 2 Dec 2026: anchor fix, grounded summaries, dynamic hierarchical categories
 
-**Status:** approved in principle by the project owner on 2026-12-02. **Nothing in this note is implemented yet.**
-One parameter is still open: the value of *k* (see D2).
+**Status:** approved by the project owner on 2026-12-02. **D2 and D3 are implemented** on branch `develop`
+(k = 2 by default). D4 is planned as Phase 4d.
 **Related:** build plan §6 and §6d (`Plans_Contexts/ChainRsum_Build_Plan.md`), spec §4.4 and §6
 (`Zeroth_Review/context.md/ChainRsum_Project_Context.md`).
 
@@ -78,8 +78,8 @@ Why:
   versions, and sentence de-duplication removes repeated text.
 - It stays faithful to the spec's own tuning note (§8.2: "Anchors per chain: 1, test top-2").
 
-**Open:** value of *k*. Proposed default **k = 2** (with newest); alternatives k = 1 or 3. It will be a config
-value (`ChainRsumConfig`), so Phase 7 can sweep it.
+**k:** default **k = 2** (with newest), set via `ChainRsumConfig.anchors_per_chain`; Phase 7 sweeps k ∈ {1, 2, 3}.
+`include_newest` switches the newest-version rule on or off.
 
 Trace changes: the `anchor` event lists every starting node with its reason (`similar` / `newest`). The Inspector
 shows them as "anchor" and "newest" badges.
@@ -150,9 +150,10 @@ focused (a sleep update no longer creates a new "Health" version), and gives the
 | Variant | Read start | Loop | Categories | Purpose |
 |---|---|---|---|---|
 | V9 (full, updated) | top-k ∪ newest | reflective | hierarchical (after 4d) | main system |
-| V9-spec | top-1 similarity only (spec original) | reflective | flat | shows the outdated-anchor problem (question A) |
-| V9-flat | top-k ∪ newest | reflective | flat | isolates the benefit of the hierarchy |
-| V11 (updated) | top-k ∪ newest | none (fixed context) | as V9 | measures what reflection adds |
+| V9-SPEC (`chainrsum:V9-spec`) | top-1 similarity only (spec original) | reflective | flat | shows the outdated-anchor problem (question A) |
+| V9-flat | top-k ∪ newest | reflective | flat | isolates the benefit of the hierarchy (after 4d) |
+| V6 (updated) | top-k ∪ newest | none: start context only | as V9 | measures what the whole reflective loop adds |
+| V11 (updated) | top-k ∪ newest | expansion without P_suf, fixed budget of 4 nodes | as V9 | measures what the sufficiency check adds |
 | k sweep | k ∈ {1, 2, 3} | reflective | as V9 | token / accuracy trade-off |
 
 Metrics as in plan §5 (quality, retrieval analysis, tokens, LLM calls, latency), plus the memory audit for D3.
@@ -165,10 +166,10 @@ Results will be reported whichever way they come out, including if a simpler var
 | Item | Phase | Status |
 |---|---|---|
 | D1 reflective loop retained | — | decided (no code change) |
-| D2 top-k ∪ newest starting context | before the Review 1 freeze | approved; **waiting for k** |
-| D3 grounded `P_m` line | before the Review 1 freeze | approved |
+| D2 top-k ∪ newest starting context | after Review 1, on `develop` | **implemented** (k = 2) |
+| D3 grounded `P_m` line | after Review 1, on `develop` | **implemented** |
 | D4 dynamic hierarchical categories | new **Phase 4d**, after Review 1 (≈1 week) | approved as a planned extension |
-| New ablation variants | with D2 (V9-spec, V11 update), with D4 (V9-flat) | planned |
+| New ablation variants | with D2 (V9-SPEC, V6/V11 update), with D4 (V9-flat) | V9-SPEC, V6, V11 done; V9-flat with 4d |
 
-Review 1 demo: show D2 and D3 working (question A correct). Present D4 as the next step, using the CareCall
-`Health` example to motivate it.
+Review 1 was frozen before D2/D3 (`review-1`), so its demo presents question A as a finding with this fix. D4 is
+presented as the next step, motivated by the CareCall `Health` example.
