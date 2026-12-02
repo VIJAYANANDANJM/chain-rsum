@@ -111,7 +111,7 @@ export interface Node {
 
 export interface MemoryView {
   profile: string;
-  categories: { name: string; description: string }[];
+  categories: { name: string; description: string; parent: string | null; status: "active" | "split" | "merged"; merged_into: string | null }[];
   chains: Record<string, Node[]>;
   rsum: { memory: string; history: { session_id: string; memory: string }[] } | null;
   node_count: number;

@@ -56,7 +56,28 @@ export function engineLabel(spec: string | null | undefined): string {
   const [name, variant] = spec.split(":");
   const base = ENGINE_LABELS[name] ?? name;
   if (variant?.toUpperCase() === "V9-SPEC") return `${base} · spec original (top-1)`;
+  if (variant?.toUpperCase() === "V9-FLAT") return `${base} · flat categories`;
   return variant ? `${base} · ${variant}` : base;
+}
+
+export const SEP = " › ";
+
+/** Categories in tree order (each parent followed by its subtopics), with depth. */
+export function treeOrder<T extends { name: string; parent: string | null }>(cats: T[]): (T & { depth: number })[] {
+  const kids = new Map<string | null, T[]>();
+  for (const c of cats) {
+    const p = c.parent && cats.some((x) => x.name === c.parent) ? c.parent : null;
+    kids.set(p, [...(kids.get(p) ?? []), c]);
+  }
+  const out: (T & { depth: number })[] = [];
+  const walk = (parent: string | null, depth: number) => {
+    for (const c of kids.get(parent) ?? []) {
+      out.push({ ...c, depth });
+      walk(c.name, depth + 1);
+    }
+  };
+  walk(null, 0);
+  return out;
 }
 
 export function cx(...parts: (string | false | null | undefined)[]): string {

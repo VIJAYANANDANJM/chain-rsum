@@ -86,8 +86,9 @@ function WriteEvent({ e }: { e: TraceDetail & Record<string, unknown> }) {
       return (
         <div className="text-[12px]">
           “{String(e.label)}” → <b>{String(e.assigned_to)}</b>{" "}
-          <Badge tone={action === "created" ? "ok" : action === "merged" ? "warn" : "neutral"}>
+          <Badge tone={action === "created" ? "ok" : action === "merged" || action === "routed" ? "warn" : "neutral"}>
             {action === "existing" ? "existing category" : action === "merged" ? `merged · cos ${sim} ≥ γ ${e.gamma}`
+              : action === "routed" ? `routed to subtopic (${String(e.via)} was split)`
               : `new chain${sim ? ` · nearest ${String(e.nearest)} ${sim} < γ ${e.gamma}` : ""}`}
           </Badge>
         </div>
@@ -101,6 +102,30 @@ function WriteEvent({ e }: { e: TraceDetail & Record<string, unknown> }) {
           {typeof e.delta === "string" && e.delta && e.delta !== "initial version" && (
             <div className="mt-1 line-clamp-2 text-muted" title={String(e.delta)}>Changed: {String(e.delta)}</div>
           )}
+        </div>
+      );
+    case "split_check":
+      return (
+        <div className="text-[12px]">
+          <span className="font-medium">Split check (P_split)</span> · {String(e.category)} v{String(e.version)} is full
+          ({String(e.sentences)} sentences) →{" "}
+          {e.split ? <Badge tone="warn">split into {(e.subtopics as string[]).join(", ")}</Badge>
+            : <Badge>one topic, keep</Badge>}
+        </div>
+      );
+    case "category_split":
+      return (
+        <div className="rounded-md border border-ours-line/40 bg-ours px-2 py-1.5 text-[12px]">
+          <div className="font-medium">{String(e.category)} split into subtopics</div>
+          <div className="text-muted">{(e.children as string[]).join(" · ")} — each starts from the parent's own
+            sentences; {String(e.category)} keeps its history.</div>
+        </div>
+      );
+    case "category_merged":
+      return (
+        <div className="text-[12px]">
+          <span className="font-medium">Merged</span> {String(e.source)} into {String(e.into)}{" "}
+          <Badge>cos {Number(e.similarity).toFixed(2)}</Badge>
         </div>
       );
     case "node_skipped":

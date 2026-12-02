@@ -14,7 +14,7 @@ import { ModelPicker } from "./ModelPicker";
 import { Sidebar } from "./Sidebar";
 import { Button, IconButton, Toasts, type Toast } from "./ui";
 
-const LAB_ENGINES = ["compare", "chainrsum", "rsum", "chainrsum:V9-SPEC", "chainrsum:V1", "chainrsum:V2", "chainrsum:V4",
+const LAB_ENGINES = ["compare", "chainrsum", "rsum", "chainrsum:V9-SPEC", "chainrsum:V9-FLAT", "chainrsum:V1", "chainrsum:V2", "chainrsum:V4",
   "chainrsum:V6", "chainrsum:V7", "chainrsum:V8", "chainrsum:V10", "chainrsum:V11"];
 const EMPTY_PENDING: PendingReply = { text: "", trace: [] };
 

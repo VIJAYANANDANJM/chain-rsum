@@ -2,7 +2,7 @@ import { ArrowLeft, ChevronDown, Download, History, Search, Trash2 } from "lucid
 import { useEffect, useMemo, useState } from "react";
 import { api, ApiError } from "../lib/api";
 import type { Chat, MemoryView, Node } from "../lib/types";
-import { cx, parseUtc } from "../lib/util";
+import { cx, parseUtc, SEP, treeOrder } from "../lib/util";
 import { Button, Spinner } from "./ui";
 
 function when(s: string): string {
@@ -44,11 +44,25 @@ export function MyMemory({ chats, refreshKey, onBack, onOpenChat, toast }: {
   const topics = useMemo(() => {
     if (!memory) return [];
     const q = filter.trim().toLowerCase();
-    return Object.entries(memory.chains)
-      .filter(([, chain]) => chain.length)
-      .map(([name, chain]) => ({ name, chain, latest: chain[chain.length - 1] }))
+    // Tree order (topic, then its subtopics); topics with the most recent update first.
+    const cats = treeOrder(memory.categories).filter((c) => memory.chains[c.name]?.length && c.status !== "merged");
+    const root = (n: string) => n.split(SEP)[0];
+    const recent = new Map<string, string>();
+    for (const c of cats) {
+      const ch = memory.chains[c.name];
+      const t = ch[ch.length - 1].created_at || "";
+      if (t > (recent.get(root(c.name)) ?? "")) recent.set(root(c.name), t);
+    }
+    const order = new Map(cats.map((c, i) => [c.name, i]));
+    return cats
+      .map((c) => ({
+        name: c.name, depth: c.depth, split: c.status === "split", chain: memory.chains[c.name],
+        subtopics: memory.categories.filter((k) => k.parent === c.name && k.status !== "merged")
+          .map((k) => k.name.split(SEP).slice(-1)[0]),
+      }))
       .filter((t) => !q || t.name.toLowerCase().includes(q) || t.chain.some((n) => n.text.toLowerCase().includes(q)))
-      .sort((a, b) => (b.latest.created_at || "").localeCompare(a.latest.created_at || ""));
+      .sort((a, b) => (recent.get(root(b.name)) ?? "").localeCompare(recent.get(root(a.name)) ?? "")
+        || (order.get(a.name)! - order.get(b.name)!));
   }, [memory, filter]);
 
   const unsaved = chats.filter((c) => c.unwritten > 0 && c.write_status !== "writing" && c.write_status !== "queued");
@@ -141,7 +155,8 @@ export function MyMemory({ chats, refreshKey, onBack, onOpenChat, toast }: {
           ) : (
             <div className="mt-3 space-y-3">
               {topics.map((t) => (
-                <TopicCard key={t.name} name={t.name} chain={t.chain} chatTitle={chatTitle} onOpenChat={onOpenChat} />
+                <TopicCard key={t.name} name={t.name} chain={t.chain} depth={t.depth} split={t.split}
+                  subtopics={t.subtopics} chatTitle={chatTitle} onOpenChat={onOpenChat} />
               ))}
               {!topics.length && <p className="text-[13px] text-muted">No memory matches “{filter}”.</p>}
             </div>
@@ -166,19 +181,31 @@ function Source({ node, chatTitle, onOpenChat }:
   );
 }
 
-function TopicCard({ name, chain, chatTitle, onOpenChat }: {
-  name: string; chain: Node[]; chatTitle: Map<number, string>; onOpenChat: (id: number) => void;
+function TopicCard({ name, chain, depth, split, subtopics, chatTitle, onOpenChat }: {
+  name: string; chain: Node[]; depth: number; split: boolean; subtopics: string[];
+  chatTitle: Map<number, string>; onOpenChat: (id: number) => void;
 }) {
+  const parts = name.split(SEP);
   const [open, setOpen] = useState(false);
   const latest = chain[chain.length - 1];
   const older = chain.slice(0, -1).reverse();
   return (
-    <section className="rounded-xl border border-line p-4">
+    <section className={cx("rounded-xl border border-line p-4", split && "bg-panel")}
+      style={{ marginLeft: depth * 20 }}>
       <div className="mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
-        <h2 className="text-[15px] font-medium">{name}</h2>
+        <h2 className="text-[15px] font-medium">
+          {parts.length > 1 && <span className="font-normal text-muted">{parts.slice(0, -1).join(SEP)}{SEP}</span>}
+          {parts[parts.length - 1]}
+        </h2>
         <Source node={latest} chatTitle={chatTitle} onOpenChat={onOpenChat} />
       </div>
-      <p className="text-[14px] leading-relaxed">{latest.text}</p>
+      {split && (
+        <p className="mb-1.5 text-[12.5px] text-muted">
+          This topic grew, so it is now kept as separate subtopics: <b>{subtopics.join(", ")}</b>. Below is how it
+          looked before the split.
+        </p>
+      )}
+      <p className={cx("text-[14px] leading-relaxed", split && "text-muted")}>{latest.text}</p>
       {older.length > 0 && (
         <>
           <button onClick={() => setOpen(!open)}

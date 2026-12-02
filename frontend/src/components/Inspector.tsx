@@ -1,7 +1,7 @@
 import { ArrowRight, Check, CornerDownRight, Link2, Scissors, X } from "lucide-react";
 import { useState } from "react";
 import type { MemoryItem, MemoryView, TraceDetail, TraceEvent } from "../lib/types";
-import { cx } from "../lib/util";
+import { cx, SEP, treeOrder } from "../lib/util";
 import { RsumView, StatsView, WritesView } from "./InspectorTabs";
 import { Badge } from "./ui";
 
@@ -148,16 +148,29 @@ function TraceView({ trace, title }: { trace: TraceEvent[]; title: string }) {
 function ChainsView({ memory, used }: { memory: MemoryView | null; used: MemoryItem[] }) {
   if (!memory) return <p className="text-[13px] text-muted">Loading memory…</p>;
   const roles = new Map(used.filter((u) => u.node_id).map((u) => [u.node_id!, u.role ?? ""]));
-  const cats = Object.entries(memory.chains).filter(([, ch]) => ch.length);
+  const tree = treeOrder(memory.categories).filter((c) => memory.chains[c.name]?.length);
+  const children = (name: string) => memory.categories.filter((c) => c.parent === name && c.status !== "merged");
   return (
     <div className="space-y-4">
-      <h3 className="text-[12px] font-medium text-muted">ChainRsum · {memory.node_count} versioned nodes</h3>
-      {!cats.length && <p className="text-[13px] text-muted">No memory yet. End a session to write one.</p>}
-      {cats.map(([cat, chain]) => (
-        <section key={cat}>
-          <div className="mb-1.5 flex items-center gap-2">
-            <span className="text-[13px] font-medium">{cat}</span>
+      <h3 className="text-[12px] font-medium text-muted">
+        ChainRsum · {memory.node_count} versioned nodes · {tree.filter((c) => c.status === "active").length} active topics
+      </h3>
+      {!tree.length && <p className="text-[13px] text-muted">No memory yet. End a session to write one.</p>}
+      {tree.map((c) => {
+        const chain = memory.chains[c.name];
+        const label = c.depth ? c.name.split(SEP).slice(-1)[0] : c.name;
+        return (
+        <section key={c.name} style={{ marginLeft: c.depth * 14 }}
+          className={cx(c.depth > 0 && "border-l border-store-line/60 pl-2.5", c.status !== "active" && "opacity-75")}>
+          <div className="mb-1.5 flex flex-wrap items-center gap-2">
+            <span className="text-[13px] font-medium">{label}</span>
             <span className="text-[11px] text-muted">{chain.length} version{chain.length > 1 ? "s" : ""}</span>
+            {c.status === "split" && (
+              <Badge tone="warn" className="whitespace-normal">
+                split into {children(c.name).map((k) => k.name.split(SEP).slice(-1)[0]).join(", ")}
+              </Badge>
+            )}
+            {c.status === "merged" && <Badge tone="neutral">merged into {c.merged_into?.split(SEP).slice(-1)[0]}</Badge>}
           </div>
           <ol className="space-y-1.5">
             {chain.map((n, i) => {
@@ -186,7 +199,8 @@ function ChainsView({ memory, used }: { memory: MemoryView | null; used: MemoryI
             })}
           </ol>
         </section>
-      ))}
+        );
+      })}
     </div>
   );
 }

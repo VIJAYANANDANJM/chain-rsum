@@ -17,6 +17,7 @@ class ChainRsumConfig:
     hierarchy: bool = True      # False = flat categories (variant V9-FLAT)
     max_depth: int = 3          # Health › Diabetes › Medication
     split_cooldown: int = 2     # versions to wait after a split check before asking again
+    split_min_words: int = 90   # also "full" at this many words (models pack facts into long sentences)
     merge_sim: float = 0.85     # merge two sibling subtopics only if this similar…
     merge_max_sentences: int = 2  # …and both are this small
 

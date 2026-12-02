@@ -258,3 +258,10 @@ def test_old_database_gets_hierarchy_columns(tmp_path):
 def test_flat_config_flag():
     assert FULL.hierarchy is True and variant("V9-FLAT").hierarchy is False
     assert replace(FULL, max_depth=2).max_depth == 2
+
+
+def test_long_but_few_sentences_also_counts_as_full(store):
+    long_facts = facts(*[("Health", "walks " + "very " * 32 + f"far {k}") for k in range(3)])  # 3 long sentences
+    llm = HierLLM([long_facts], [json.dumps({"split": False, "subtopics": []})])
+    write(store, llm, 1)
+    assert "P_split" in llm.kinds                             # 3 sentences < K, but > 90 words

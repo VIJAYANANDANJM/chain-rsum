@@ -34,11 +34,19 @@ def show_event(e: dict) -> None:
     elif t == "category_assigned":
         sim = "" if e["similarity"] is None else f" sim={e['similarity']:.3f} vs γ={e['gamma']}"
         near = f" nearest={e.get('nearest')}" if e["action"] == "created" and e.get("nearest") else ""
+        near += f" via split {e['via']}" if e["action"] == "routed" else ""
         print(f"  category: {e['label']!r} -> {e['assigned_to']!r} ({e['action']}{sim}{near})")
     elif t == "node_created":
         sh = f" shared_with={e['shared_with']}" if e["shared_with"] else ""
         print(f"  NEW NODE {e['node_id']}{sh}\n" + textwrap.indent(textwrap.fill(e["text"], 96), "      ")
               + f"\n      delta: {e['delta'][:160]}")
+    elif t == "split_check":
+        what = f"SPLIT -> {e['subtopics']}" if e["split"] else "keep as one topic"
+        print(f"  split check: {e['category']} v{e['version']} is full ({e['sentences']} sentences): {what}")
+    elif t == "category_split":
+        print(f"  ** {e['category']} split into {e['children']}")
+    elif t == "category_merged":
+        print(f"  ** merged {e['source']} into {e['into']} (cos {e['similarity']})")
     elif t == "node_skipped":
         print(f"  skipped {e['category']}: {e['reason']}")
 
@@ -72,9 +80,24 @@ def main() -> int:
             tr = Trace(sink=show_event)
             write_session(s, store, llm, emb, cfg, tr)
 
-    print("\n=== CHAINS")
-    for cat, chain in store.chains().items():
-        print(f"  {cat}: " + " -> ".join(f"v{n.version}(s{n.session_id})" for n in chain))
+    print("\n=== CATEGORY TREE")
+    cats = store.categories()
+    ordered: list = []
+
+    def walk(parent):
+        for c in cats:
+            if c.parent == parent:
+                ordered.append(c)
+                walk(c.name)
+
+    walk(None)
+    for c in ordered:
+        chain = store.chain(c.name)
+        indent = "    " * (c.depth - 1)
+        tag = "" if c.status == "active" else f"  [{c.status}{' -> ' + c.merged_into if c.merged_into else ''}]"
+        print(f"  {indent}{c.leaf_name}: " + " -> ".join(f"v{n.version}(s{n.session_id})" for n in chain) + tag)
+        if c.parent and chain:
+            print(textwrap.indent(textwrap.fill(chain[0].text, 92), f"  {indent}    "))
     u = m.summary()
     print(f"\ncost: {u['total_calls']} LLM calls ({u['cached_calls']} cached), "
           f"{u['prompt_tokens']}+{u['completion_tokens']} tokens, {u['embed_calls']} embed calls")

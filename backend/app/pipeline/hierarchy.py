@@ -1,6 +1,7 @@
 """Dynamic hierarchical categories (design update D4, Phase 4d).
 
-A category whose newest version is full (>= K sentences) is checked for subtopics with
+A category whose newest version is full (>= K sentences, or >= split_min_words words,
+since models often pack several facts into one long sentence) is checked for subtopics with
 P_split. If the LLM finds 2-3 clearly different subtopics, each becomes a child category
 ("Health › Sleep") whose v1 is made from the parent's own sentences (no rewriting, so
 nothing can be invented). The parent becomes "split": it keeps all its versions as
@@ -94,8 +95,9 @@ def maybe_split(store: MemoryStore, name: str, llm, embedder, cfg: ChainRsumConf
     if newest is None:
         return []
     sents = sentences(newest.text)
-    if len(sents) < cfg.K:
-        return []  # not full yet: no crowding
+    words = len(newest.text.split())
+    if len(sents) < 2 or (len(sents) < cfg.K and words < cfg.split_min_words):
+        return []  # not full yet (by sentences or by length): no crowding
     if cat.checked_version and newest.version - cat.checked_version < cfg.split_cooldown:
         return []  # asked recently; wait for more versions
 
@@ -105,7 +107,7 @@ def maybe_split(store: MemoryStore, name: str, llm, embedder, cfg: ChainRsumConf
                     schema_hint=SPLIT_SCHEMA, purpose="P_split")
     store.set_checked(name, newest.version)
     decision = res.value
-    trace.emit("split_check", category=name, version=newest.version, sentences=len(sents),
+    trace.emit("split_check", category=name, version=newest.version, sentences=len(sents), words=words,
                split=decision["split"], parse_ok=res.ok,
                subtopics=[g["name"] for g in decision["subtopics"]])
     if not decision["split"]:
