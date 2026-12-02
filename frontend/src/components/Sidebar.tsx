@@ -1,4 +1,4 @@
-import { Brain, Check, FlaskConical, LogOut, Moon, MoreHorizontal, Pencil, Plus, Search, Sun, Trash2 } from "lucide-react";
+import { BarChart3, Brain, Check, FlaskConical, LogOut, Moon, MoreHorizontal, Pencil, Plus, Search, Sun, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Chat, LabProfile, Mode, Preset, User } from "../lib/types";
 import { cx, groupChats } from "../lib/util";
@@ -28,6 +28,8 @@ export interface SidebarProps {
   presetStatus: string | null;
   memoryActive: boolean;
   onOpenMemory: () => void;
+  evalActive: boolean;
+  onOpenEval: () => void;
 }
 
 export function Sidebar(p: SidebarProps) {
@@ -73,6 +75,15 @@ export function Sidebar(p: SidebarProps) {
           </div>
         ))}
       </div>
+      {p.mode === "lab" && (
+        <div className="px-2 pb-2">
+          <button onClick={p.onOpenEval} aria-current={p.evalActive ? "page" : undefined}
+            className={cx("flex h-9 w-full items-center gap-2 rounded-lg px-2 text-[13px] cursor-pointer",
+              p.evalActive ? "bg-panel-2 font-medium" : "text-muted hover:bg-panel-2 hover:text-fg")}>
+            <BarChart3 className="size-4" /> Evaluation
+          </button>
+        </div>
+      )}
       {p.mode === "live" && (
         <div className="px-2 pb-2">
           <button onClick={p.onOpenMemory} aria-current={p.memoryActive ? "page" : undefined}

@@ -204,3 +204,60 @@ export interface StatsView {
     total_completion_tokens: number;
   }[];
 }
+
+// ------------------------------------------------------------------ Eval page
+export interface EvalOptions {
+  datasets: { id: string; label: string; task: "qa" | "response"; available: boolean }[];
+  engines: { id: string; label: string }[];
+  active: string | null;
+}
+
+export interface EvalEstimate {
+  samples: number;
+  items: number;
+  calls: number;
+  tokens: number;
+  groq_days: number;
+  per_engine: Record<string, { calls: number; tokens: number }>;
+}
+
+export interface CI { mean: number; ci: [number, number] }
+
+export interface EngineResult {
+  n: number;
+  dialogs: number;
+  f1?: number | CI;
+  bleu1?: number;
+  bleu2?: number;
+  accuracy?: CI;
+  em?: number;
+  avg_memory_tokens: number;
+  avg_llm_calls: number;
+  avg_prompt_tokens: number;
+  by_category?: Record<string, EngineResult>;
+  retrieval?: { evidence_hit: number | null; evidence_reach: number | null; no_memory_pct: number;
+    avg_items_retrieved: number; stop_reasons: Record<string, number> };
+}
+
+export interface RunSummary {
+  task: "qa" | "response";
+  main_metric: "f1" | "accuracy";
+  engines: Record<string, EngineResult>;
+  pairwise: { a: string; b: string; metric: string; diff: number; ci: [number, number]; n: number; significant: boolean }[];
+  errors: number;
+  judge?: Record<string, unknown>;
+}
+
+export interface EvalRun {
+  run_id: string;
+  dataset: string;
+  engines: string[];
+  model: string;
+  started_at: string;
+  status: "running" | "done" | "stopped" | "quota" | "error" | "unknown";
+  done: number | null;
+  total: number | null;
+  summary?: RunSummary | null;
+  log?: string[];
+  progress?: { error?: string | null } | null;
+}

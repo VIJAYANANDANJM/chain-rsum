@@ -9,6 +9,7 @@ import { cx, engineLabel, nodeLabel, store } from "../lib/util";
 import { Composer } from "./Composer";
 import { Conversation, type PendingReply } from "./Conversation";
 import { Inspector } from "./Inspector";
+import { EvalPage } from "./EvalPage";
 import { MyMemory } from "./MyMemory";
 import { ModelPicker } from "./ModelPicker";
 import { Sidebar } from "./Sidebar";
@@ -31,7 +32,7 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
   const [engine, setEngine] = useState<string>(() => store.get("labEngine", "compare"));
   const [profileId, setProfileId] = useState<string | null>(() => store.get("labProfile", null));
   const [showInspector, setShowInspector] = useState(true);
-  const [view, setView] = useState<"chat" | "memory">("chat"); // Live: chat or "My memory" page
+  const [view, setView] = useState<"chat" | "memory" | "eval">("chat"); // Live: My memory; Lab: Evaluation
   const [replay, setReplay] = useState<boolean>(() => store.get("replay", false)); // Lab: Cached replay
   const [inspectorKey, setInspectorKey] = useState(0); // bumped after replies / writes
   const [memoryKey, setMemoryKey] = useState(0); // bumped when a memory write finishes
@@ -327,6 +328,7 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
   // ------------------------------------------------------------------ view
   const activeChat = chats.find((c) => c.id === activeId) ?? null;
   const showMemory = mode === "live" && view === "memory";
+  const showEval = mode === "lab" && view === "eval";
   const profileName = profiles.find((p) => p.id === profileId)?.name;
   const inspectorMsg = useMemo(() => {
     const byId = messages.find((m) => m.id === selectedId);
@@ -390,19 +392,20 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
           setProfileId(pr.id);
         }}
         presets={presets} onLoadPreset={loadPreset} presetStatus={presetStatus}
-        memoryActive={view === "memory"} onOpenMemory={() => setView("memory")} />
+        memoryActive={view === "memory"} onOpenMemory={() => setView("memory")}
+        evalActive={view === "eval"} onOpenEval={() => setView("eval")} />
 
       <main className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-12 shrink-0 items-center gap-2 border-b border-line px-4">
           <h2 className="min-w-0 flex-1 truncate text-[14px] font-medium">
-            {showMemory ? "My memory" : activeChat?.title ?? (mode === "live" ? "New chat" : "Lab")}
+            {showMemory ? "My memory" : showEval ? "Evaluation" : activeChat?.title ?? (mode === "live" ? "New chat" : "Lab")}
           </h2>
           {mode === "live" && !showMemory && activeChat && activeChat.unwritten > 0 && (
             <Button size="sm" variant="ghost" onClick={endSession} loading={ending} title="Write this chat to memory now">
               <BookmarkCheck className="size-4" /> Save to memory
             </Button>
           )}
-          {mode === "lab" && activeChat && (
+          {mode === "lab" && !showEval && activeChat && (
             <>
               <Button size="sm" variant="secondary" onClick={endSession} loading={ending}
                 disabled={busy || activeChat.unwritten === 0} title="Write this session to Rsum and ChainRsum">
@@ -413,7 +416,7 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
               </Button>
             </>
           )}
-          {mode === "lab" && (
+          {mode === "lab" && !showEval && (
             <button role="switch" aria-checked={replay} onClick={() => setReplay(!replay)}
               title="Answer only from saved responses (no API calls). Use it to demo without rate limits."
               className={cx("inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[13px] cursor-pointer",
@@ -432,19 +435,21 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
           {showMemory ? (
             <MyMemory chats={chats} refreshKey={memoryKey} onBack={() => setView("chat")}
               onOpenChat={(id) => { selectChat(id); }} toast={toast} />
+          ) : showEval ? (
+            <EvalPage choice={choice} onBack={() => setView("chat")} toast={toast} />
           ) : (
             <Conversation messages={messages} pending={pending} pendingUser={pendingUser} mode={mode}
               selectedId={inspectorMsg?.id ?? null} onSelect={setSelectedId} empty={empty} />
           )}
         </div>
-        {!showMemory && (
+        {!showMemory && !showEval && (
           <Composer onSend={send} onStop={() => abortRef.current?.abort()} busy={busy} toolbar={toolbar}
             suggestions={suggestions}
             placeholder={mode === "live" ? "Message ChainRsum" : `Message ${engine === "compare" ? "both engines" : engineLabel(engine)}`} />
         )}
       </main>
 
-      {mode === "lab" && showInspector && (
+      {mode === "lab" && showInspector && !showEval && (
         <Inspector memory={memory} trace={trace} used={inspectorMsg?.retrieval?.items ?? []} title={traceTitle}
           profileId={profileId} refreshKey={inspectorKey} />
       )}
