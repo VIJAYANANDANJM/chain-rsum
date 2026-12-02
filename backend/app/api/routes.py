@@ -82,8 +82,9 @@ def logout(request: Request, response: Response):
 
 
 @router.get("/auth/me")
-def me(user: dict = Depends(current_user)):
-    return user
+def me(request: Request):
+    """Current user, or null when logged out (a normal state, not an error)."""
+    return auth_svc.user_for_token(request.app.state.db, request.cookies.get(COOKIE))
 
 
 # ------------------------------------------------------------------ models

@@ -146,10 +146,11 @@ def test_auth_flow(tmp_path):
     assert c.post("/api/auth/register", json={"username": "Alice", "password": "another-pass"}).status_code == 400
     assert c.post("/api/auth/register", json={"username": "bob", "password": "short"}).status_code == 400
     c.post("/api/auth/logout")
-    assert c.get("/api/auth/me").status_code == 401
+    assert c.get("/api/auth/me").json() is None
+    assert c.get("/api/chats").status_code == 401
     assert c.post("/api/auth/login", json={"username": "alice", "password": "wrong-pass"}).status_code == 401
     assert c.post("/api/auth/login", json={"username": "alice", "password": "correct-horse"}).status_code == 200
-    assert c.get("/api/auth/me").status_code == 200
+    assert c.get("/api/auth/me").json()["username"] == "alice"
 
 
 def test_users_cannot_see_each_others_chats(tmp_path):

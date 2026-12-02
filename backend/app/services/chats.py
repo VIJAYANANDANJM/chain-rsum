@@ -446,7 +446,7 @@ class ChatService:
         prof = self.create_lab_profile(user, preset["title"])
         for sess in preset["sessions"]:
             chat = self.create_chat(user, "lab", prof["id"],
-                                    title=f"{preset['title']} · Session {sess.session_id}")
+                                    title=f"Session {sess.session_id} · {preset['title']}")
             self.db.execute("UPDATE chats SET provider=?, model=? WHERE id=?",
                             (llm.provider, llm.model, chat["id"]))
             last_user = None
@@ -460,7 +460,7 @@ class ChatService:
             yield {"event": "session_loaded", "data": {"chat_id": chat["id"], "title": chat["title"]}}
             yield from self.end_session(user, chat["id"])
         nxt = self.create_chat(user, "lab", prof["id"],
-                               title=f"{preset['title']} · Session {len(preset['sessions']) + 1}")
+                               title=f"Session {len(preset['sessions']) + 1} · {preset['title']}")
         self.db.execute("UPDATE chats SET provider=?, model=?, engine='compare' WHERE id=?",
                         (llm.provider, llm.model, nxt["id"]))
         yield {"event": "preset_ready", "data": {"profile": prof, "chat_id": nxt["id"],
