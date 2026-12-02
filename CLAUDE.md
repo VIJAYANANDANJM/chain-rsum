@@ -97,7 +97,7 @@ The chat/decision provider+model is selectable per request (`make_llm(provider, 
 - Eval protocol: evaluation session = session 5; past sessions 1–4 written to memory first. MSC: Speaker 1 = user, Speaker 2 = assistant, only Speaker 2 turns are targets (paper scored both speakers). CareCall: system = assistant.
 - Response style: `paper` (default, verbatim prompts) vs `chat` (adds prompts/style_chat.txt as a system message to every engine). Always report which one.
 - Secrets: never print, log, commit, or send keys to the browser. Error messages must not include URLs/headers with keys.
-- Git: feature branches (`chore/…`, `feat/…`), commit per feature, stacked on each other. Nothing is merged into `main` until the user merges everything at the end. Review 1 gets a frozen branch + tag `review-1` (plan §6c).
+- Git: work on branch **`develop`** (all remaining phases), one commit per feature. `review-1` (tag `v0.4-review1`) is frozen for Review 1 — never commit to it. The user merges `review-1` into `main` for Review 1 and `develop` into `main` at the end. Older `chore/…`/`feat/phase…` branches are history only.
 - UI naming: modes are "Live" and "Lab"; the cached-demo switch is the "Cached replay" toggle (never "Live/Replay").
 
 ## Key decisions (why)
@@ -127,6 +127,6 @@ The chat/decision provider+model is selectable per request (`make_llm(provider, 
 - Pulled forward from 4c at the user's request (2026-12-02): Live **My memory** page (topics, current version, history, saved time + source chat link, export, delete). Nodes now carry `created_at`.
 - Live checks done 2026-12-02: write path on Health/Work and CareCall #0 (OK); A/B/C: Rsum A✓ B✓ C✓(injects all); ChainRsum A✗ (outdated anchor) B✓ C✓ (no memory).
 - Design update approved 2026-12-02 (docs/design/2026-12-02_retrieval-and-hierarchy-update.md; plan §6d): D1 keep reflective loop, D2 top-k ∪ newest start, D3 grounded P_m, D4 hierarchical categories as Phase 4d.
-- **Before freezing `review-1`:** get k from the user (proposed 2), implement D2 + D3 (+ variants V9-spec, updated V11, tests), re-run the live A/B/C check, warm the cache, then freeze.
+- **Review 1 frozen 2026-12-02** on branch `review-1` / tag `v0.4-review1` (Phases 0-4b + My memory), before D2/D3; demo guide `docs/REVIEW1_DEMO.md`.
+- **Next on `develop`:** get k from the user (proposed 2), implement D2 + D3 (+ variants V9-spec, updated V11, tests), re-run the live A/B/C check; then 4c, 4d, 5, 6, 7 — each only when the user says to start.
 - Kept for Phase 7: pilot benchmark `data/runs/msc-s5-n10-paper-openai_gpt-oss-120b/` (9 dialogs, paper style; Rsum F1 9.29 vs context-only 8.42, not significant).
-- Next after Review 1: Phase 4c, then 4d (hierarchical categories) — only when the user says to start.
