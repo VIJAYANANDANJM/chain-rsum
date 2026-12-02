@@ -13,6 +13,7 @@ Memory Inspector, presets, Eval; sandbox profiles) — and an eval harness.
 - Spec: `../Zeroth_Review/context.md/ChainRsum_Project_Context.md` (algorithms §4, prompts §6, worked example §7, ablations §9.4).
 - Base paper text: `../Zeroth_Review/scratch_paper_text.txt` (Rsum prompts: Tables 1–2 ≈ line 262; Appendix B ≈ line 1150).
 - Architecture diagram step ids (W1–W8, R1–R12, E1–E6): `../Zeroth_Review/Architecture Diagram/ChainRsum_Architecture_final.png`.
+- Design updates (approved deviations from the spec): `docs/design/` — read `2026-12-02_retrieval-and-hierarchy-update.md` before touching the read path, P_m or categories.
 
 ## Layout (current)
 ```
@@ -102,6 +103,8 @@ The chat/decision provider+model is selectable per request (`make_llm(provider, 
 - SQLite + numpy vectors (no FAISS): chains are small; one file is easy to ship in Docker.
 - LLM response cache keyed on (provider, model, messages, params): free-tier quota + reproducible runs + demo Replay.
 - No training now; judge_log from day one so a local judge can be distilled later (summarizer stays an API LLM).
+- Reflective search (P_suf + P_nbr expansion + shared jump) is the core contribution and must stay in the main system (user, 2026-12-02). Fixed-context reading is only the V11 ablation.
+- Approved 2026-12-02 (docs/design note): D2 read starts from top-k similar ∪ newest version per chain (k pending, proposed 2); D3 grounded P_m line ("use only… do not add details"; Rsum prompts stay verbatim); D4 dynamic hierarchical categories = Phase 4d after Review 1.
 
 ## Known issues
 - Gemini lists models that 404 for new users (e.g. `gemini-2.5-flash`); first `gemini-3.8-flash` call can take ~45 s (cold start). Check with `check_providers` before trusting a model.
@@ -109,16 +112,18 @@ The chat/decision provider+model is selectable per request (`make_llm(provider, 
 - gpt-oss with the verbatim paper prompts writes ~200-word Markdown replies vs ~24-word MSC references, roughly halving F1/BLEU; `--style chat` fixes length. Paper numbers came from gpt-3.5-turbo-0301.
 - Health/Work preset: with gpt-oss-120b, Rsum's rewritten memory kept "analyst ... promoted to manager", so Rsum answers question B correctly (2 short sessions don't trigger overwrite loss). Plan expected Rsum to fail B — open question for the user.
 - Groq free tier per model: 1000 requests/day, 8000 tokens/min and **200k tokens/day** (≈100-130 replies/day). Daily-cap 429s are detected (`LLMError.daily`); the runner waits up to `--quota-wait-hours`, the app should fail fast.
-- **Anchor can pick an outdated version** (live check 2026-12-02): for "What should I cook tonight?" ChainRsum anchored Diet v1 (meat) over v2 (vegetarian) by cosine, P_suf accepted it, and it suggested steak; Rsum answered correctly. Spec algorithm, not a code bug; fix needs the user's decision (see Status).
-- **P_m adds unstated details** (fabrication): e.g. "bank analyst" became "assesses credit risk, prepares reports, supervises a team". Verbatim spec prompt; a "use only given facts" line would need the user's approval.
+- **Anchor can pick an outdated version** (live check 2026-12-02): for "What should I cook tonight?" ChainRsum anchored Diet v1 (meat) over v2 (vegetarian) by cosine, P_suf accepted it, and it suggested steak; Rsum answered correctly. Fix approved: D2 (top-k ∪ newest) — not implemented yet.
+- **P_m adds unstated details** (fabrication): e.g. "bank analyst" became "assesses credit risk, prepares reports, supervises a team". Fix approved: D3 grounded P_m line — not implemented yet.
+- **Subtopic crowding:** flat categories absorb subtopics (CareCall: Diet/Appetite/Activity merged into Health). Planned fix: D4 / Phase 4d.
 - Rule-based `delta` is often the whole new text because P_m rephrases everything.
 - `gemini-3.8-flash` chat can return 503 "high demand" for minutes; Groq is the default.
 - Only Python 3.13 installed locally; code targets ≥3.11 (Docker image will be 3.11).
 
 ## Status
-- Phase order (plan §6, §6c): 0 setup, 1 Rsum, 2 write path, 3 read path, 4a backend API, 4b core UI, **★ Review 1 (~40%): freeze branch + tag `review-1`**, 4c full UI + Docker, 5 eval harness (build only), 6 demo polish, **7 all metric runs + analysis + report**. Phases 0-6 are verified by unit tests and functional checks only.
+- Phase order (plan §6, §6c, §6d): 0 setup, 1 Rsum, 2 write path, 3 read path, 4a backend API, 4b core UI, **★ Review 1 (~40%): freeze branch + tag `review-1`**, 4c full UI + Docker, 4d dynamic hierarchical categories, 5 eval harness (build only), 6 demo polish, **7 all metric runs + analysis + report**. Phases 0-6 are verified by unit tests and functional checks only.
 - Done: Phases 0-3, 4a (API, 102 backend tests) and 4b (UI) on stacked branches; current branch `feat/phase4-web-app`.
 - Live checks done 2026-12-02: write path on Health/Work and CareCall #0 (OK); A/B/C: Rsum A✓ B✓ C✓(injects all); ChainRsum A✗ (outdated anchor) B✓ C✓ (no memory).
-- **Waiting on the user before freezing `review-1`:** decide whether to fix the outdated-anchor problem (and the P_m fabrication) before the review demo.
+- Design update approved 2026-12-02 (docs/design/2026-12-02_retrieval-and-hierarchy-update.md; plan §6d): D1 keep reflective loop, D2 top-k ∪ newest start, D3 grounded P_m, D4 hierarchical categories as Phase 4d.
+- **Before freezing `review-1`:** get k from the user (proposed 2), implement D2 + D3 (+ variants V9-spec, updated V11, tests), re-run the live A/B/C check, warm the cache, then freeze.
 - Kept for Phase 7: pilot benchmark `data/runs/msc-s5-n10-paper-openai_gpt-oss-120b/` (9 dialogs, paper style; Rsum F1 9.29 vs context-only 8.42, not significant).
-- Next after Review 1: Phase 4c — only when the user says to start.
+- Next after Review 1: Phase 4c, then 4d (hierarchical categories) — only when the user says to start.
