@@ -143,6 +143,7 @@ export interface TraceDetail {
   removed_sentences?: number;
   tokens?: number;
   nodes?: string[];
+  start?: { node_id: string; reason: "anchor" | "newest"; score: number | null }[];
 }
 
 /** Data of events streamed by POST /chats/{id}/messages. */

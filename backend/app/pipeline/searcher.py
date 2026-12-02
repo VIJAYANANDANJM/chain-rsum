@@ -1,7 +1,8 @@
 """ChainRsum read path, steps R2-R8 (spec §4.4):
 
 R3 select categories (P_sel; [] -> no memory)
-R2/R4 embed query, anchor = most similar node of each selected chain (no LLM)
+R2/R4 embed query; starting context per selected chain = top-k most similar versions
+      ∪ the newest version (no LLM; design update D2 — the spec used top-1 only)
 R7 loop: sufficient? (P_suf) -> stop | R5 expand older/newer neighbours (P_nbr)
      | R6 if chains are exhausted, jump via shared_with links | stop at T_max
 R8 de-duplicate (done by the engine via context.dedupe), keep chain order.
@@ -75,18 +76,29 @@ def search(query: str, store: MemoryStore, llm, embedder, cfg: ChainRsumConfig,
         trace.emit("stop_reason", reason="newest_selected")
         return SearchResult(nodes, "newest_selected", selected, {n.node_id: "newest" for n in nodes})
 
-    # ---- R2 + R4: similarity anchor per selected chain --------------------
+    # ---- R2 + R4: starting context per selected chain (D2) -----------------
+    # top-k versions by cosine similarity ∪ the newest version (current state).
     q = embedder.embed([query])[0]
     m_ret: list[Node] = []
     roles: dict[str, str] = {}
     for c in selected:
-        scored = sorted(((cosine(q, n.embedding), n) for n in chains[c] if n.embedding is not None),
+        chain = chains[c]
+        scored = sorted(((cosine(q, n.embedding), n) for n in chain if n.embedding is not None),
                         key=lambda x: (-x[0], -x[1].version))
-        for score, n in scored[:cfg.anchors_per_chain]:
-            m_ret.append(n)
+        score_of = {n.node_id: round(s, 4) for s, n in scored}
+        start = [n for _, n in scored[:cfg.anchors_per_chain]]
+        for n in start:
             roles[n.node_id] = "anchor"
-            trace.emit("anchor", category=c, node_id=n.node_id, score=round(score, 4),
-                       scores={x.node_id: round(s, 4) for s, x in scored})
+        newest = chain[-1]
+        if cfg.include_newest and newest.node_id not in roles:
+            start.append(newest)
+            roles[newest.node_id] = "newest"
+        m_ret.extend(start)
+        top = scored[0][1] if scored else newest
+        trace.emit("anchor", category=c, node_id=top.node_id, score=score_of.get(top.node_id, 0.0),
+                   scores=score_of,
+                   start=[{"node_id": n.node_id, "reason": roles[n.node_id],
+                           "score": score_of.get(n.node_id)} for n in order_nodes(start)])
 
     if cfg.expand == "none":
         trace.emit("stop_reason", reason="anchor_only")

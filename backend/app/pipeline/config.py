@@ -19,13 +19,18 @@ class ChainRsumConfig:
     #       "latest_all"      newest node of every chain, no selection             [V1]
     #       "all_nodes"       every node of every chain, no selection              [V2]
     mode: str = "search"
+    # Starting context per selected chain (design update D2, 2026-12-02):
+    #   top-k versions by cosine similarity to the query  ∪  the newest version.
+    # The spec's original is k=1 without the newest version (variant V9-SPEC); with it,
+    # an outdated version could win on similarity and the judge accepted it.
+    anchors_per_chain: int = 2  # k
+    include_newest: bool = True
     expand: str = "both"        # "none" [V6] | "older" (one direction) [V7] | "both"
     sufficiency: bool = True    # False -> stop at fixed_k nodes instead of P_suf [V11]
-    fixed_k: int = 3
+    fixed_k: int = 4            # V11: node budget (start context is up to k+1 per chain)
     shared_fallback: bool = True  # jump via shared_with when chains are exhausted [V9 vs V8]
     dedupe: bool = True         # remove repeated sentences across retrieved nodes [V10]
     t_max: int = 6              # max expansion steps per query
-    anchors_per_chain: int = 1
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -38,12 +43,15 @@ VARIANTS: dict[str, ChainRsumConfig] = {
     "V1": replace(FULL, mode="latest_all"),
     "V2": replace(FULL, mode="all_nodes"),
     "V4": replace(FULL, mode="newest_selected"),
-    "V6": replace(FULL, expand="none", sufficiency=False, fixed_k=1, shared_fallback=False),
+    # V6: starting context only (top-k ∪ newest), no reflective loop ("fixed context")
+    "V6": replace(FULL, expand="none", sufficiency=False, shared_fallback=False),
     "V7": replace(FULL, expand="older", shared_fallback=False),
     "V8": replace(FULL, shared_fallback=False),
     "V9": FULL,
     "V10": replace(FULL, dedupe=False),
     "V11": replace(FULL, sufficiency=False),
+    # The spec's original read start: single similarity anchor, no newest version.
+    "V9-SPEC": replace(FULL, anchors_per_chain=1, include_newest=False),
 }
 
 

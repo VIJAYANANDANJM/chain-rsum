@@ -76,8 +76,18 @@ function TraceView({ trace, title }: { trace: TraceEvent[]; title: string }) {
             case "anchor":
               return (
                 <Step key={i} tone="ours" icon={<span className="text-[9px] font-semibold">A</span>}
-                  label={`Anchor in ${d.category}: v${String(d.node_id).split("#")[1]}`}>
-                  cosine similarity {Number(d.score).toFixed(3)} (no LLM call)
+                  label={`Starting context in ${d.category}`}>
+                  {d.start?.length ? (
+                    <span className="flex flex-wrap gap-1">
+                      {d.start.map((s) => (
+                        <Badge key={s.node_id} tone={s.reason === "newest" ? "ok" : "accent"}>
+                          v{s.node_id.split("#")[1]} · {s.reason === "newest" ? "newest"
+                            : `similar ${s.score != null ? s.score.toFixed(2) : ""}`}
+                        </Badge>
+                      ))}
+                    </span>
+                  ) : <>v{String(d.node_id).split("#")[1]} · cosine {Number(d.score).toFixed(3)}</>}
+                  <span className="mt-0.5 block">top-k by similarity + newest version (no LLM call)</span>
                 </Step>
               );
             case "sufficiency":
@@ -160,7 +170,8 @@ function ChainsView({ memory, used }: { memory: MemoryView | null; used: MemoryI
                     <div className="mb-0.5 flex items-center gap-2 text-[11px] text-muted">
                       <span className="font-medium text-fg">v{n.version}</span>
                       <span>session {String(n.session_id)}</span>
-                      {role === "anchor" && <Badge tone="accent">anchor</Badge>}
+                      {role === "anchor" && <Badge tone="accent">similar</Badge>}
+                      {role === "newest" && <Badge tone="ok">current</Badge>}
                       {role === "neighbour" && <Badge tone="warn">expanded</Badge>}
                       {role === "shared" && <Badge tone="warn">shared</Badge>}
                       {n.shared_with.length > 0 && <span title="shared with">↔ {n.shared_with.join(", ")}</span>}

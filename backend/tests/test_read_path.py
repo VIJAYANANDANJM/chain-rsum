@@ -14,6 +14,8 @@ from app.llm.base import ChatResult
 from app.llm.cache import CachedLLM
 from app.memory.models import Category, Node
 from app.memory.store import MemoryStore
+from dataclasses import replace
+
 from app.pipeline.config import FULL, VARIANTS, variant
 from app.pipeline.context import build_prompt, dedupe, render_memory
 from app.pipeline.searcher import search
@@ -85,7 +87,13 @@ def make_store(db=None) -> MemoryStore:
     return st
 
 
-def run(query, cfg=FULL, judge=None, store=None, db=None):
+# Loop-mechanics tests use the spec's original single-anchor start (V9-SPEC) so that
+# expansion and stop conditions are exercised; the full system's start context
+# (top-k ∪ newest, design update D2) is tested separately below.
+SPEC = VARIANTS["V9-SPEC"]
+
+
+def run(query, cfg=SPEC, judge=None, store=None, db=None):
     judge = judge or JudgeLLM()
     llm = CachedLLM(judge, db=None)
     tr = Trace()
@@ -144,7 +152,7 @@ def test_stop_t_max_on_long_chain():
     for i in range(1, 11):
         st.append(Node("Work", 0, i, f"Job number {i}.", embedding=np.asarray(
             [0, 0, 0.2, 1] if i == 10 else [0, 0, 1, 0], dtype=np.float32)))
-    cfg = FULL.__class__(t_max=3)
+    cfg = replace(SPEC, t_max=3)
     res, tr, j = run(QB, cfg=cfg, store=st,
                      judge=JudgeLLM(suf=lambda q, m: False, nbr=lambda q, c: True))
     assert res.stop_reason == "t_max"
@@ -190,9 +198,10 @@ def test_v4_newest_of_selected_chains():
     assert ids(r.nodes) == ["Work#2"] and j.kinds == ["P_sel"]
 
 
-def test_v6_anchor_only():
+def test_v6_start_context_only():
     r, _, j = run(QB, cfg=variant("V6"))
-    assert ids(r.nodes) == ["Work#2"] and r.stop_reason == "anchor_only" and j.kinds == ["P_sel"]
+    assert ids(r.nodes) == ["Work#1", "Work#2"]  # top-2 similar (the whole chain here)
+    assert r.stop_reason == "anchor_only" and j.kinds == ["P_sel"]
 
 
 def test_v7_one_direction_expands_only_to_older_versions():
@@ -200,17 +209,20 @@ def test_v7_one_direction_expands_only_to_older_versions():
     st.append(Node("Work", 0, 3, "Director at a bank. Previously analyst.",
                    embedding=np.asarray([0, 0, 0, 0.1], "f4")))
     # anchor = Work#2; newer Work#3 mentions analyst, older Work#1 too
-    r7, tr7, _ = run(QB, cfg=variant("V7"), store=st)
+    one = dict(anchors_per_chain=1, include_newest=False)  # isolate the direction rule
+    r7, tr7, _ = run(QB, cfg=replace(variant("V7"), **one), store=st)
     assert [e["node_id"] for e in tr7.of_type("expand")] == ["Work#1"]
-    r8, tr8, _ = run(QB, cfg=variant("V8"), store=st)
+    r8, tr8, _ = run(QB, cfg=replace(variant("V8"), **one), store=st)
     assert {e["node_id"] for e in tr8.of_type("expand")} == {"Work#1", "Work#3"}
 
 
 def test_v11_fixed_k_without_sufficiency():
     st = make_store()
     st.append(Node("Work", 0, 3, "Director.", embedding=np.asarray([0, 0, 0, 0.1], "f4")))
-    r, _, j = run(QB, cfg=variant("V11"), store=st, judge=JudgeLLM(nbr=lambda q, c: True))
+    cfg = replace(variant("V11"), anchors_per_chain=1, include_newest=False, fixed_k=3)
+    r, _, j = run(QB, cfg=cfg, store=st, judge=JudgeLLM(nbr=lambda q, c: True))
     assert "P_suf" not in j.kinds and len(r.nodes) == 3 and r.stop_reason == "fixed_k"
+    assert variant("V11").sufficiency is False and variant("V11").fixed_k == 4
 
 
 def test_unknown_variant():
@@ -261,7 +273,7 @@ def test_engine_end_to_end_question_B(tmp_path):
     db = Database(tmp_path / "e.db")
     judge = JudgeLLM()
     eng = ChainRsumEngine(CachedLLM(judge, db=None), embedder=VecEmbed(), store=make_store(),
-                          log_db=db, run_id="unit")
+                          log_db=db, run_id="unit", variant="V9-SPEC")
     reply = eng.respond([Turn(USER, QB)])
     assert reply.text == "You were an analyst."
     assert [i["node_id"] for i in reply.retrieval.items] == ["Work#1", "Work#2"]
@@ -303,3 +315,63 @@ def test_array_prompts_do_not_use_json_mode():
 
     run(QB, judge=Spy())
     assert seen["P_sel"] == {False} and seen["P_suf"] == {True} and seen["P_nbr"] == {True}
+
+
+# ------------------------------------- design update D2: top-k ∪ newest start
+Q_OUTDATED = "Something meaty or not for dinner?"  # embeds closer to the OLD diet version
+Q_VEC[Q_OUTDATED] = [1, 0.15, 0, 0]
+
+
+def _always_sufficient():
+    # like the live failure: the judge accepts whatever memory it is shown
+    return JudgeLLM(sel={Q_OUTDATED: ["Health"]}, suf=lambda q, m: True)
+
+
+def test_spec_start_reproduces_the_outdated_anchor_failure():
+    res, tr, _ = run(Q_OUTDATED, cfg=SPEC, judge=_always_sufficient())
+    assert ids(res.nodes) == ["Health#1"]           # only the old "eats meat" version
+    assert "vegetarian" not in res.nodes[0].text.lower()
+
+
+def test_full_start_always_includes_the_newest_version():
+    st = make_store()
+    st.append(Node("Health", 0, 3, "Vegan now (previously vegetarian).",
+                   embedding=np.asarray([0, 0.2, 0, 0], "f4")))
+    full1 = replace(FULL, anchors_per_chain=1)
+    res, tr, j = run(Q_OUTDATED, cfg=full1, judge=_always_sufficient(), store=st)
+    assert ids(res.nodes) == ["Health#1", "Health#3"]     # most similar + newest, chain order
+    assert res.roles == {"Health#1": "anchor", "Health#3": "newest"}
+    start = tr.of_type("anchor")[0]["start"]
+    assert [(s["node_id"], s["reason"]) for s in start] == [("Health#1", "anchor"), ("Health#3", "newest")]
+    assert j.kinds == ["P_sel", "P_suf"]                  # no extra LLM calls for the start context
+
+
+def test_full_default_is_top2_plus_newest():
+    assert (FULL.anchors_per_chain, FULL.include_newest) == (2, True)
+    res, _, j = run(QB, cfg=FULL)
+    assert ids(res.nodes) == ["Work#1", "Work#2"] and res.stop_reason == "sufficient"
+    assert j.kinds == ["P_sel", "P_suf"]                  # history already in the start context
+
+
+def test_newest_not_duplicated_when_also_most_similar():
+    res, tr, _ = run(QA, cfg=replace(FULL, anchors_per_chain=1))
+    assert ids(res.nodes) == ["Health#2"] and res.roles == {"Health#2": "anchor"}
+
+
+def test_full_still_expands_when_start_is_not_enough():
+    st = make_store()
+    for v in (3, 4):
+        st.append(Node("Work", 0, v, f"Manager at a bank, year {v}.", embedding=np.asarray([0, 0, 0.3, 1], "f4")))
+    # expansion continues only through versions the judge accepts (spec): accept all here
+    res, tr, j = run(QB, cfg=FULL, store=st, judge=JudgeLLM(nbr=lambda q, c: True))
+    # start = Work#4 + Work#3 (most similar, newest included); Work#1 (analyst) is reached
+    # by two reflective expansion steps through Work#2
+    assert ids(res.nodes) == ["Work#1", "Work#2", "Work#3", "Work#4"]
+    assert res.roles["Work#1"] == "neighbour" and res.roles["Work#2"] == "neighbour"
+    assert j.kinds.count("P_suf") >= 2 and "P_nbr" in j.kinds and res.stop_reason == "sufficient"
+
+
+def test_v9_spec_engine_spec():
+    eng = make_engine("chainrsum:V9-spec", CachedLLM(JudgeLLM(), None), embedder=VecEmbed(),
+                      log_db=Database(":memory:"))
+    assert eng.variant == "V9-SPEC" and eng.cfg.anchors_per_chain == 1 and not eng.cfg.include_newest

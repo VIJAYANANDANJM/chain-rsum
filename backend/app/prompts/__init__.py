@@ -7,7 +7,8 @@ Files:
   rsum_memory.txt    Rsum memory iteration, paper Table 1 (verbatim)
   rsum_response.txt  Rsum memory-based response, paper Table 2 (verbatim)
   context_only.txt   context-only LLM baseline, paper Table B.12 (verbatim)
-  P_*.txt            ChainRsum prompts, spec §6 (added in Phases 2-3)
+  P_*.txt            ChainRsum prompts, spec §6. Deviation: P_m step 5 (grounding line) added by
+                     design update D3 (docs/design/2026-12-02_retrieval-and-hierarchy-update.md)
 """
 from __future__ import annotations
 

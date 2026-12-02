@@ -55,6 +55,7 @@ export function engineLabel(spec: string | null | undefined): string {
   if (!spec) return "";
   const [name, variant] = spec.split(":");
   const base = ENGINE_LABELS[name] ?? name;
+  if (variant?.toUpperCase() === "V9-SPEC") return `${base} · spec original (top-1)`;
   return variant ? `${base} · ${variant}` : base;
 }
 

@@ -5,7 +5,9 @@ import remarkGfm from "remark-gfm";
 import type { Message } from "../lib/types";
 import { cx } from "../lib/util";
 
-const ROLE_LABEL: Record<string, string> = { anchor: "anchor", neighbour: "expanded", shared: "shared link" };
+const ROLE_LABEL: Record<string, string> = {
+  anchor: "most similar", newest: "current version", neighbour: "expanded", shared: "shared link",
+};
 
 /** Collapsible "Memory used" chip under an assistant reply. */
 export function MemoryChip({ msg, showIds }: { msg: Message; showIds: boolean }) {

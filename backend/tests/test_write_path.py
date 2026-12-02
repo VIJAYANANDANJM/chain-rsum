@@ -158,6 +158,7 @@ def test_health_work_write_path_builds_versioned_chains(store):
     pm2 = [p for p in llm.inner.prompts if "ONE category: Health." in p][1]
     assert "[Previous Memory] eats meat daily" in pm2
     assert "at most 6 sentences" in pm2
+    assert "do not add details" in pm2  # design update D3: grounded P_m
 
     merges = [e for e in tr.of_type("category_assigned") if e["action"] == "merged"]
     assert {(e["label"], e["assigned_to"]) for e in merges} == {
