@@ -9,7 +9,7 @@ from __future__ import annotations
 from ..dialogue import Session, Turn, render_turns
 from ..prompts import render
 from ..trace import Trace
-from .base import MemoryEngine, Retrieval, clean_response
+from .base import MemoryEngine, Retrieval
 
 
 class ContextOnlyEngine(MemoryEngine):
@@ -29,12 +29,11 @@ class ContextOnlyEngine(MemoryEngine):
         trace.emit("context_injected", engine=self.name, sessions=len(self.past), tokens=ret.tokens)
         return ret
 
-    def generate(self, context: list[Turn], retrieval: Retrieval, trace: Trace) -> str:
+    response_purpose = "context_only"
+
+    def response_prompt(self, context: list[Turn], retrieval: Retrieval) -> str:
         dialog = "\n\n".join(x for x in (retrieval.memory_text, render_turns(context)) if x)
-        prompt = render("context_only", dialog=dialog)
-        r = self.llm.chat(self._response_messages(prompt),
-                          temperature=self.temperature, purpose="context_only")
-        return clean_response(r.text)
+        return render("context_only", dialog=dialog)
 
     def get_state(self) -> dict:
         return {"past": [{"session_id": s.session_id,

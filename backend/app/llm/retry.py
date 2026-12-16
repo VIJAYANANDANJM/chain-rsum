@@ -12,7 +12,7 @@ import random
 import threading
 import time
 from collections import deque
-from typing import Callable
+from typing import Callable, Iterator
 
 import httpx
 
@@ -104,6 +104,7 @@ def request_with_retry(
     Error messages never include request headers or URLs with keys.
     """
     attempt = 0
+    quota_waited = 0.0
     while True:
         if limiter:
             limiter.acquire(tokens)
@@ -120,6 +121,18 @@ def request_with_retry(
 
         if resp.status_code < 400:
             return resp
+        if resp.status_code == 429 and is_daily_quota(resp):
+            # Daily caps (e.g. Groq 200k tokens/day) refill in a rolling window. Batch runs
+            # may wait (set_quota_wait); interactive use fails fast with a clear error.
+            delay = (_retry_after_seconds(resp) or 300.0) + random.uniform(0, 1)
+            if quota_waited + delay > QUOTA_WAIT["max_s"]:
+                raise LLMError(f"daily quota exhausted: {_error_message(resp)}", status=429,
+                               daily=True)
+            log.warning("daily quota reached (%s); waiting %.0fs for it to refill "
+                        "(%.0f min waited so far)", _quota_kind(resp), delay, quota_waited / 60)
+            time.sleep(delay)
+            quota_waited += delay
+            continue
         if resp.status_code in RETRYABLE_STATUS and attempt < max_retries:
             delay = _retry_after_seconds(resp) or min(2 ** (attempt + 1), 60)
             delay += random.uniform(0, 0.5)
@@ -129,6 +142,78 @@ def request_with_retry(
             attempt += 1
             continue
         raise LLMError(f"HTTP {resp.status_code}: {_error_message(resp)}", status=resp.status_code)
+
+
+def stream_sse(client: httpx.Client, url: str, *, limiter: RateLimiter | None,
+               max_retries: int = 4, tokens: int = 0, **kwargs) -> Iterator[str]:
+    """POST and yield the `data:` payloads of a Server-Sent-Events response.
+
+    Transient errors are retried only *before* the first payload is yielded, so a
+    retry can never duplicate text already shown. Daily quotas raise immediately
+    (streaming is only used interactively). "[DONE]" ends the stream.
+    """
+    attempt = 0
+    yielded = False
+    while True:
+        if limiter:
+            limiter.acquire(tokens)
+        try:
+            with client.stream("POST", url, **kwargs) as resp:
+                if resp.status_code >= 400:
+                    resp.read()
+                    if resp.status_code == 429 and is_daily_quota(resp):
+                        raise LLMError(f"daily quota exhausted: {_error_message(resp)}",
+                                       status=429, daily=True)
+                    if resp.status_code in RETRYABLE_STATUS and attempt < max_retries:
+                        delay = (_retry_after_seconds(resp) or min(2 ** (attempt + 1), 60)) \
+                            + random.uniform(0, 0.5)
+                        log.warning("HTTP %s (stream); retrying in %.1fs", resp.status_code, delay)
+                        time.sleep(delay)
+                        attempt += 1
+                        continue
+                    raise LLMError(f"HTTP {resp.status_code}: {_error_message(resp)}",
+                                   status=resp.status_code)
+                for line in resp.iter_lines():
+                    if not line.startswith("data:"):
+                        continue
+                    data = line[5:].strip()
+                    if data == "[DONE]":
+                        return
+                    if data:
+                        yielded = True
+                        yield data
+                return
+        except httpx.HTTPError as e:
+            if yielded or attempt >= max_retries:
+                raise LLMError(f"stream interrupted: {type(e).__name__}") from None
+            time.sleep(min(2 ** attempt, 30) + random.uniform(0, 0.5))
+            attempt += 1
+
+
+# Max total seconds one request may wait for a *daily* quota to refill. 0 = fail fast
+# (interactive app). Batch runners raise it with set_quota_wait().
+QUOTA_WAIT = {"max_s": 0.0}
+
+
+def set_quota_wait(seconds: float) -> None:
+    QUOTA_WAIT["max_s"] = max(0.0, float(seconds))
+
+
+_DAILY_MARKERS = ("per day", "(tpd)", "(rpd)", "daily", "perday")
+
+
+def is_daily_quota(resp: httpx.Response) -> bool:
+    msg = _error_message(resp).lower()
+    return any(m in msg for m in _DAILY_MARKERS)
+
+
+def _quota_kind(resp: httpx.Response) -> str:
+    msg = _error_message(resp).lower()
+    if "tokens per day" in msg or "(tpd)" in msg:
+        return "tokens per day"
+    if "requests per day" in msg or "(rpd)" in msg:
+        return "requests per day"
+    return "daily limit"
 
 
 def _error_message(resp: httpx.Response) -> str:

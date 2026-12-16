@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from typing import Iterator
 
 import numpy as np
 
@@ -65,6 +66,45 @@ class CachedLLM:
                 "prompt_tokens, completion_tokens) VALUES (?,?,?,?,?,?)",
                 (key, self.provider, self.model, r.text, r.prompt_tokens, r.completion_tokens))
         return r
+
+
+    def chat_stream(self, messages: list[Message], temperature: float = 0.0,
+                    max_tokens: int | None = None, purpose: str = "",
+                    use_cache: bool = True) -> Iterator[str | ChatResult]:
+        """Streaming variant of chat(): yields text chunks, then a final ChatResult.
+
+        A cached answer is yielded as one chunk. Clients without streaming fall back to
+        chat(). The completed text is stored in the same cache entry chat() would use.
+        """
+        key = _hash(self.provider, self.model, getattr(self.inner, "cache_tag", ""),
+                    messages, temperature, False, max_tokens)
+        if self.enabled and use_cache:
+            row = self.db.query_one(
+                "SELECT response, prompt_tokens, completion_tokens FROM llm_cache WHERE key=?",
+                (key,))
+            if row is not None:
+                r = ChatResult(text=row["response"], provider=self.provider, model=self.model,
+                               prompt_tokens=row["prompt_tokens"] or 0,
+                               completion_tokens=row["completion_tokens"] or 0, cached=True)
+                meter.record_chat(r, purpose)
+                yield r.text
+                yield r
+                return
+        if not hasattr(self.inner, "chat_stream"):
+            r = self.inner.chat(messages, temperature=temperature, max_tokens=max_tokens)
+            items = [r.text, r]
+        else:
+            items = self.inner.chat_stream(messages, temperature=temperature, max_tokens=max_tokens)
+        for item in items:
+            if isinstance(item, ChatResult):
+                meter.record_chat(item, purpose)
+                if self.enabled and item.text:
+                    self.db.execute(
+                        "INSERT OR REPLACE INTO llm_cache(key, provider, model, response, "
+                        "prompt_tokens, completion_tokens) VALUES (?,?,?,?,?,?)",
+                        (key, self.provider, self.model, item.text, item.prompt_tokens,
+                         item.completion_tokens))
+            yield item
 
 
 class CachedEmbedder:

@@ -179,3 +179,39 @@ def test_cache_key_includes_cache_tag(db):
     CachedLLM(a, db).chat([{"role": "user", "content": "same"}])
     r = CachedLLM(b, db).chat([{"role": "user", "content": "same"}])
     assert r.text == "y" and not r.cached
+
+
+# ------------------------------------------------------------ daily quota
+def _daily_429_then_ok(n_fail):
+    import httpx
+    calls = {"n": 0}
+
+    def handler(request):
+        calls["n"] += 1
+        if calls["n"] <= n_fail:
+            return httpx.Response(429, headers={"retry-after": "0"}, json={"error": {"message":
+                "Rate limit reached for model `m` on tokens per day (TPD): Limit 200000"}})
+        return httpx.Response(200, json={"ok": True})
+    return httpx.Client(transport=httpx.MockTransport(handler)), calls
+
+
+def test_daily_quota_fails_fast_by_default(monkeypatch):
+    from app.llm import retry
+    monkeypatch.setattr(retry.time, "sleep", lambda s: None)
+    retry.set_quota_wait(0)
+    client, calls = _daily_429_then_ok(1)
+    with pytest.raises(LLMError) as ei:
+        retry.request_with_retry(client, "GET", "http://x", limiter=None)
+    assert ei.value.daily and ei.value.status == 429 and calls["n"] == 1
+
+
+def test_daily_quota_waits_in_batch_mode_without_using_retries(monkeypatch):
+    from app.llm import retry
+    monkeypatch.setattr(retry.time, "sleep", lambda s: None)
+    retry.set_quota_wait(3600)
+    try:
+        client, calls = _daily_429_then_ok(6)  # more than max_retries=4
+        r = retry.request_with_retry(client, "GET", "http://x", limiter=None, max_retries=4)
+        assert r.status_code == 200 and calls["n"] == 7
+    finally:
+        retry.set_quota_wait(0)

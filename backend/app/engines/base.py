@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
+from typing import Iterator
 
 from ..dialogue import USER, Session, Turn, approx_tokens
 from ..llm.meter import metered
@@ -77,8 +78,38 @@ class MemoryEngine(ABC):
     @abstractmethod
     def read(self, query: str, context: list[Turn], trace: Trace) -> Retrieval: ...
 
+    # ---- generation (shared; engines only build their response prompt) ----
+    temperature: float = 0.0
+    response_purpose: str = "response"
+
     @abstractmethod
-    def generate(self, context: list[Turn], retrieval: Retrieval, trace: Trace) -> str: ...
+    def response_prompt(self, context: list[Turn], retrieval: Retrieval) -> str:
+        """The engine's response prompt (e.g. Rsum Table 2, ChainRsum P_r)."""
+
+    def generate(self, context: list[Turn], retrieval: Retrieval, trace: Trace) -> str:
+        r = self.llm.chat(self._response_messages(self.response_prompt(context, retrieval)),
+                          temperature=self.temperature, purpose=self.response_purpose)
+        return clean_response(r.text)
+
+    def generate_stream(self, context: list[Turn], retrieval: Retrieval,
+                        trace: Trace) -> Iterator[str]:
+        """Yield the reply as text chunks. The first ~32 characters are buffered so a
+        leading role label ("Assistant:") can be stripped before anything is shown."""
+        msgs = self._response_messages(self.response_prompt(context, retrieval))
+        buf, released = "", False
+        for item in self.llm.chat_stream(msgs, temperature=self.temperature,
+                                         purpose=self.response_purpose):
+            if not isinstance(item, str):
+                continue
+            if released:
+                yield item
+                continue
+            buf += item
+            if len(buf) >= 32:
+                released = True
+                yield _PREFIX_RE.sub("", buf.lstrip(), count=1)
+        if not released and buf:
+            yield clean_response(buf)
 
     def respond(self, context: list[Turn], trace: Trace | None = None) -> Reply:
         """Reply to the last user turn in `context` (the current session so far)."""
@@ -89,6 +120,22 @@ class MemoryEngine(ABC):
             text = self.generate(context, retrieval, trace)
         trace.emit("response", text=text, tokens=approx_tokens(text))
         return Reply(text=text, retrieval=retrieval, usage=m.summary(), trace=trace.events)
+
+    def respond_stream(self, context: list[Turn],
+                       trace: Trace | None = None) -> Iterator[str | Reply]:
+        """Like respond(), but yields reply text chunks as they arrive and finally the
+        Reply (with the cleaned full text). Trace events go to `trace`'s sink live."""
+        trace = trace or Trace()
+        query = next((t.text for t in reversed(context) if t.speaker == USER), "")
+        parts: list[str] = []
+        with metered() as m:
+            retrieval = self.read(query, context, trace)
+            for chunk in self.generate_stream(context, retrieval, trace):
+                parts.append(chunk)
+                yield chunk
+        text = clean_response("".join(parts))
+        trace.emit("response", text=text, tokens=approx_tokens(text))
+        yield Reply(text=text, retrieval=retrieval, usage=m.summary(), trace=trace.events)
 
     # ---- persistence -----------------------------------------------------
     @abstractmethod

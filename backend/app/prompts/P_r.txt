@@ -1,0 +1,11 @@
+You will be given memory about the user and yourself, and the current dialogue.
+Your goal is to respond accurately and naturally.
+Follow these steps:
+1. Extract the key facts from the memory.
+2. Review the dialogue to understand the flow.
+3. Use relevant memory; if none applies, respond naturally.
+4. Keep the response consistent with the memory, including how facts changed over time.
+[Retrieved memory, in order] ${memory}
+[Current dialogue] ${dialogue}
+[User query] ${query}
+Output: [Response]

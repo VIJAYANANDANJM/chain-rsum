@@ -55,6 +55,17 @@ class Settings(BaseSettings):
     max_retries: int = 4
     request_timeout_s: float = 60.0
 
+    ollama_enabled: bool = False  # list Ollama in the model picker (needs a local server)
+
+    # --- Web app ----------------------------------------------------------
+    allow_registration: bool = True
+    cookie_secure: bool = False        # set true when served over HTTPS
+    session_days: int = 30             # login cookie lifetime
+    live_idle_minutes: int = 30        # Live: write a chat to memory after this much idle time
+    context_max_tokens: int = 3000     # current-chat context sent with each reply (approx.)
+    write_chunk_tokens: int = 3500     # max session tokens per write-path request (approx.)
+    model_list_ttl_s: int = 600        # cache provider model lists for the picker
+
     # --- Storage ----------------------------------------------------------
     data_dir: Path = Field(default=REPO_ROOT / "data")
     db_path: Path | None = None  # default: <data_dir>/chainrsum.db

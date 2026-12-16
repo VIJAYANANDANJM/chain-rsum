@@ -13,7 +13,7 @@ from __future__ import annotations
 from ..dialogue import Session, Turn, render_turns
 from ..prompts import render
 from ..trace import Trace
-from .base import MemoryEngine, Retrieval, clean_response
+from .base import MemoryEngine, Retrieval
 
 EMPTY_MEMORY = "none"
 
@@ -44,12 +44,10 @@ class RsumEngine(MemoryEngine):
         trace.emit("memory_injected", engine=self.name, tokens=ret.tokens)
         return ret
 
-    def generate(self, context: list[Turn], retrieval: Retrieval, trace: Trace) -> str:
-        prompt = render("rsum_response", memory=retrieval.memory_text,
-                        context=render_turns(context))
-        r = self.llm.chat(self._response_messages(prompt),
-                          temperature=self.temperature, purpose="rsum_response")
-        return clean_response(r.text)
+    response_purpose = "rsum_response"
+
+    def response_prompt(self, context: list[Turn], retrieval: Retrieval) -> str:
+        return render("rsum_response", memory=retrieval.memory_text, context=render_turns(context))
 
     def get_state(self) -> dict:
         return {"memory": self.memory, "history": list(self.history)}

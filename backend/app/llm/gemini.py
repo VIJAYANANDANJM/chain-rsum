@@ -5,13 +5,15 @@ so it never appears in URLs, logs or exception messages.
 """
 from __future__ import annotations
 
+import json
 import time
+from typing import Iterator
 
 import httpx
 import numpy as np
 
 from .base import ChatResult, LLMError, Message
-from .retry import RateLimiter, estimate_tokens, request_with_retry
+from .retry import RateLimiter, estimate_tokens, request_with_retry, stream_sse
 
 GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
 
@@ -65,8 +67,8 @@ class GeminiClient(_GeminiBase):
             and is_text_chat_model(m["name"])
         )
 
-    def chat(self, messages: list[Message], temperature: float = 0.0,
-             json_mode: bool = False, max_tokens: int | None = None) -> ChatResult:
+    @staticmethod
+    def _payload(messages, temperature, json_mode, max_tokens) -> dict:
         system_parts, contents = [], []
         for m in messages:
             if m["role"] == "system":
@@ -74,7 +76,6 @@ class GeminiClient(_GeminiBase):
             else:
                 role = "user" if m["role"] == "user" else "model"
                 contents.append({"role": role, "parts": [{"text": m["content"]}]})
-
         gen_cfg: dict = {"temperature": temperature}
         if max_tokens:
             gen_cfg["maxOutputTokens"] = max_tokens
@@ -83,7 +84,25 @@ class GeminiClient(_GeminiBase):
         payload: dict = {"contents": contents, "generationConfig": gen_cfg}
         if system_parts:
             payload["systemInstruction"] = {"parts": system_parts}
+        return payload
 
+    @staticmethod
+    def _text(data: dict) -> str:
+        cands = data.get("candidates") or []
+        if not cands:
+            return ""
+        parts = (cands[0].get("content") or {}).get("parts") or []
+        return "".join(p.get("text", "") for p in parts if not p.get("thought"))
+
+    @staticmethod
+    def _usage(data: dict) -> tuple[int, int]:
+        u = data.get("usageMetadata") or {}
+        return (int(u.get("promptTokenCount") or 0),
+                int(u.get("candidatesTokenCount") or 0) + int(u.get("thoughtsTokenCount") or 0))
+
+    def chat(self, messages: list[Message], temperature: float = 0.0,
+             json_mode: bool = False, max_tokens: int | None = None) -> ChatResult:
+        payload = self._payload(messages, temperature, json_mode, max_tokens)
         t0 = time.perf_counter()
         resp = request_with_retry(self._http, "POST",
                                   f"{GEMINI_BASE_URL}/models/{self.model}:generateContent",
@@ -97,20 +116,42 @@ class GeminiClient(_GeminiBase):
         if not cands:
             reason = (data.get("promptFeedback") or {}).get("blockReason", "no candidates")
             raise LLMError(f"gemini: empty response ({reason})")
-        parts = (cands[0].get("content") or {}).get("parts") or []
-        text = "".join(p.get("text", "") for p in parts if not p.get("thought"))
+        text = self._text(data)
         if not text.strip():
             raise LLMError(f"gemini: empty text (finishReason={cands[0].get('finishReason')})")
+        pt, ct = self._usage(data)
+        return ChatResult(text=text.strip(), provider=self.provider,
+                          model=data.get("modelVersion", self.model),
+                          prompt_tokens=pt, completion_tokens=ct, latency_s=latency, raw=data)
 
-        usage = data.get("usageMetadata") or {}
-        return ChatResult(
-            text=text.strip(), provider=self.provider,
-            model=data.get("modelVersion", self.model),
-            prompt_tokens=int(usage.get("promptTokenCount") or 0),
-            completion_tokens=int(usage.get("candidatesTokenCount") or 0)
-            + int(usage.get("thoughtsTokenCount") or 0),
-            latency_s=latency, raw=data,
-        )
+    def chat_stream(self, messages: list[Message], temperature: float = 0.0,
+                    max_tokens: int | None = None) -> Iterator[str | ChatResult]:
+        """Yield text chunks (models/{m}:streamGenerateContent?alt=sse), then a ChatResult."""
+        payload = self._payload(messages, temperature, False, max_tokens)
+        t0 = time.perf_counter()
+        parts: list[str] = []
+        pt = ct = 0
+        model = self.model
+        for data in stream_sse(self._http,
+                               f"{GEMINI_BASE_URL}/models/{self.model}:streamGenerateContent",
+                               params={"alt": "sse"}, json=payload, limiter=self._limiter,
+                               max_retries=self._max_retries,
+                               tokens=estimate_tokens(messages, max_tokens)):
+            try:
+                obj = json.loads(data)
+            except json.JSONDecodeError:
+                continue
+            model = obj.get("modelVersion", model)
+            if obj.get("usageMetadata"):
+                pt, ct = self._usage(obj)
+            piece = self._text(obj)
+            if piece:
+                parts.append(piece)
+                yield piece
+        if not parts:
+            raise LLMError("gemini: empty streamed response")
+        yield ChatResult(text="".join(parts).strip(), provider=self.provider, model=model,
+                         prompt_tokens=pt, completion_tokens=ct, latency_s=time.perf_counter() - t0)
 
 
 class GeminiEmbedClient(_GeminiBase):

@@ -16,9 +16,10 @@ Message = dict  # {"role": "system"|"user"|"assistant", "content": str}
 class LLMError(RuntimeError):
     """A provider call failed after retries (HTTP error, timeout, empty reply)."""
 
-    def __init__(self, message: str, status: int | None = None):
+    def __init__(self, message: str, status: int | None = None, daily: bool = False):
         super().__init__(message)
         self.status = status
+        self.daily = daily  # True when a per-day quota (not a per-minute limit) is exhausted
 
 
 @dataclass
