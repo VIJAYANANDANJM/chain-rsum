@@ -10,7 +10,7 @@ export default function App() {
   const [user, setUser] = useState<User | null | undefined>(undefined);
 
   useEffect(() => {
-    document.documentElement.dataset.theme = store.get("theme", "light");
+    document.documentElement.dataset.theme = store.get("theme_v2", "dark");
     api<User | null>("/auth/me").then(setUser).catch(() => setUser(null));
   }, []);
 
