@@ -45,6 +45,14 @@ class PresetLoad(BaseModel):
     model: str | None = None
 
 
+class ImportLiveChats(BaseModel):
+    chat_ids: list[int] | None = None
+    profile_id: str | None = None
+    name: str | None = Field(default=None, max_length=60)
+    provider: str | None = None
+    model: str | None = None
+
+
 # -------------------------------------------------------------------- auth
 def _login_response(request: Request, response: Response, user: dict) -> dict:
     s = request.app.state.settings
@@ -167,6 +175,13 @@ def presets(user: dict = Depends(current_user)):
 def load_preset(preset_id: str, body: PresetLoad, user: dict = Depends(current_user),
                 svc=Depends(services)):
     return stream(svc.load_preset, user, preset_id, body.provider, body.model)
+
+
+@router.post("/lab/import-live")
+def import_live_chats(body: ImportLiveChats, user: dict = Depends(current_user),
+                      svc=Depends(services)):
+    return stream(svc.import_live_to_lab, user, body.chat_ids, body.profile_id,
+                  body.name, body.provider, body.model)
 
 
 # ------------------------------------------------------------------ memory

@@ -465,3 +465,70 @@ class ChatService:
                         (llm.provider, llm.model, nxt["id"]))
         yield {"event": "preset_ready", "data": {"profile": prof, "chat_id": nxt["id"],
                                                  "questions": preset["questions"]}}
+
+    def import_live_to_lab(
+        self,
+        user: dict,
+        chat_ids: list[int] | None = None,
+        profile_id: str | None = None,
+        name: str | None = None,
+        provider: str | None = None,
+        model: str | None = None,
+    ) -> Iterator[dict]:
+        """Copy selected (or all) non-empty Live chats into a Lab sandbox profile and
+        write each chat as a session to both Rsum and ChainRsum. Never alters Live."""
+        llm = self.registry.get(provider, model)
+        live_rows = self.db.query_all(
+            "SELECT * FROM chats WHERE user_id=? AND mode='live' ORDER BY id", (user["id"],))
+        by_id = {r["id"]: r for r in live_rows}
+        if chat_ids:
+            wanted = []
+            seen: set[int] = set()
+            for cid in chat_ids:
+                if cid not in by_id:
+                    raise NotFound(f"live chat {cid} not found")
+                if cid not in seen:
+                    seen.add(cid)
+                    wanted.append(by_id[cid])
+            # Preserve chronological order so session versions match real conversation order.
+            wanted.sort(key=lambda r: r["id"])
+        else:
+            wanted = list(live_rows)
+
+        to_import = []
+        for c in wanted:
+            turns, _ = self._turns(c["id"], LIVE_ENGINE)
+            if turns:
+                to_import.append((c, turns))
+        if not to_import:
+            raise BadRequest("No live chats with messages to import.")
+
+        if profile_id:
+            self._check_profile(user, profile_id, "lab")
+            row = self.db.query_one("SELECT id, name, created_at FROM profiles WHERE id=?", (profile_id,))
+            prof = dict(row)
+        else:
+            n = len(to_import)
+            label = (name or "").strip()[:60] or f"Live import ({n} chat{'s' if n != 1 else ''})"
+            prof = self.create_lab_profile(user, label)
+
+        for c, turns in to_import:
+            lab_chat = self.create_chat(user, "lab", prof["id"], title=f"Live · {c['title']}")
+            self.db.execute("UPDATE chats SET provider=?, model=? WHERE id=?",
+                            (llm.provider, llm.model, lab_chat["id"]))
+            last_user = None
+            for t in turns:
+                cur = self.db.execute(
+                    "INSERT INTO messages(chat_id, role, content, engine, reply_to) VALUES (?,?,?,?,?)",
+                    (lab_chat["id"], t.speaker, t.text, None if t.speaker == USER else "preset",
+                     None if t.speaker == USER else last_user))
+                if t.speaker == USER:
+                    last_user = cur.lastrowid
+            yield {"event": "session_loaded", "data": {"chat_id": lab_chat["id"], "title": lab_chat["title"]}}
+            yield from self.end_session(user, lab_chat["id"])
+
+        nxt = self.create_chat(user, "lab", prof["id"], title=f"Test · {prof['name']}")
+        self.db.execute("UPDATE chats SET provider=?, model=?, engine='compare' WHERE id=?",
+                        (llm.provider, llm.model, nxt["id"]))
+        yield {"event": "import_ready", "data": {"profile": prof, "chat_id": nxt["id"],
+                                                  "imported_chats": len(to_import)}}

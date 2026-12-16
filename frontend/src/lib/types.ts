@@ -143,6 +143,7 @@ export interface TraceDetail {
   removed_sentences?: number;
   tokens?: number;
   nodes?: string[];
+  start?: { node_id: string; reason: "anchor" | "newest"; score: number | null }[];
 }
 
 /** Data of events streamed by POST /chats/{id}/messages. */
@@ -172,5 +173,13 @@ export interface PresetEventData {
   title?: string;
   chat_id: number;
   questions: { text: string }[];
+  profile: LabProfile;
+}
+
+/** Events streamed while exporting Live chats into a Lab sandbox. */
+export interface ImportEventData {
+  title?: string;
+  chat_id: number;
+  imported_chats: number;
   profile: LabProfile;
 }

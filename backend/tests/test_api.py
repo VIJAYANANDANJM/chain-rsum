@@ -340,3 +340,38 @@ def test_trim_context_and_chunk_session():
     assert len(parts) > 1 and sum(len(p.turns) for p in parts) == 10
     assert all(p.session_id == "c1.s1" for p in parts)
     assert chunk_session(s, 10_000) == [s]
+
+
+def test_import_live_chats_to_sandbox_leaves_live_untouched(client):
+    c, _, _ = client
+    # Empty live chats -> 400
+    assert c.post("/api/lab/import-live", json={}).status_code == 400
+
+    # Create two Live chats (leave chat1 unwritten, write chat1 via end, keep chat2 unwritten)
+    chat1 = c.post("/api/chats", json={"mode": "live"}).json()["id"]
+    send(c, chat1, "I work as an analyst at a bank.")
+    chat2 = c.post("/api/chats", json={"mode": "live"}).json()["id"]
+    send(c, chat2, "I became vegetarian last month.")
+
+    live_chats_before = c.get("/api/chats?mode=live").json()
+    live_mem_before = c.get("/api/memory").json()
+
+    evs = events(c.post("/api/lab/import-live", json={"name": "Real test"}))
+    kinds = [e for e, _ in evs]
+    assert kinds.count("session_loaded") == 2 and kinds.count("write_done") == 2
+    ready = evs[-1][1]
+    assert evs[-1][0] == "import_ready" and ready["imported_chats"] == 2
+    pid = ready["profile"]["id"]
+
+    # Lab sandbox has both ChainRsum chains and Rsum global memory
+    lab_mem = c.get(f"/api/memory?profile_id={pid}").json()
+    assert "Work" in lab_mem["chains"] and "Health" in lab_mem["chains"]
+    assert lab_mem["rsum"] is not None and len(lab_mem["rsum"]["history"]) == 2
+
+    # Ready-to-compare chat answers using both engines in Lab
+    cmp_evs = send(c, ready["chat_id"], "What is my job and diet?", engine="compare")
+    assert {d["engine"] for e, d in cmp_evs if e == "reply"} == {"rsum", "chainrsum"}
+
+    # Live chats and Live memory were not altered at all by the export
+    assert c.get("/api/chats?mode=live").json() == live_chats_before
+    assert c.get("/api/memory").json() == live_mem_before
