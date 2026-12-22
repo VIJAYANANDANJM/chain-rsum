@@ -22,7 +22,7 @@ backend/
   app/db.py              SQLite helper (process-wide write lock, shared :memory:); tables llm_cache, embed_cache, judge_log
   app/dialogue.py        Turn/Session (speakers "user"/"assistant"), render_turns, approx_tokens
   app/trace.py           Trace: structured events for UI + eval logs
-  app/presets.py         demo presets (health_work = spec §7)
+  app/presets.py         demo presets (health_work = spec §7, long_life_changes = 6-session stress test)
   app/prompts/           *.txt templates (${var}); rsum_memory/rsum_response = paper Tables 1-2,
                          context_only = Table B.12, style_chat = optional short-reply system msg
   app/engines/           base.py (MemoryEngine, Retrieval, Reply), rsum.py, baselines.py (context_only),
@@ -85,14 +85,14 @@ The chat/decision provider+model is selectable per request (`make_llm(provider, 
 
 ## Conventions
 - All LLM calls go through `make_llm()` → `CachedLLM.chat(..., purpose=...)`; temperature 0 for decisions and generation.
-- Write path: facts are assigned to an existing category by exact name, else merged if cosine(name+example facts) >= γ, else a new chain. Nodes are only ever appended (`MemoryStore.append` assigns version); categories without new facts get no node.
-- Read path: P_sel ([] = no memory) -> cosine anchor per selected chain -> loop {P_suf; if NO expand neighbours (P_nbr per candidate); if chains exhausted follow shared_with} -> dedupe -> P_r with only retrieved nodes. Stop reasons: sufficient, exhausted, t_max, fixed_k, anchor_only, no_categories, no_memory. Fallbacks: P_sel -> all categories, P_suf -> NO, P_nbr -> don't add.
-- Variants (spec §9.4): V1 latest_all, V2 all_nodes, V4 newest_selected, V6 anchor only, V7 older-only expansion, V8 no shared jump, V9 = full (default), V10 no dedupe, V11 fixed k=3 instead of P_suf. V0 = engine `rsum`.
+- Write path: facts are assigned to an existing category by exact name, else merged if cosine(name+example facts) >= γ, else a new chain (deferred until update + embedding succeed so failures leave no orphan categories). Within-category dedupe and same-session `shared_with` links use `_norm()` (lowercase, punctuation-stripped). `P_m` retries once if output exceeds `K` sentences (`k_retried` / `over_k_cap` traced). Nodes are only ever appended (`MemoryStore.append` assigns version); categories without new facts get no node. `store.check_embed_model()` rejects mismatched embedding models loudly.
+- Read path: P_sel ([] = no memory) -> top-k similar ∪ newest per selected chain (default k=2; V9-SPEC uses top-1 only) -> loop {P_suf; if NO expand neighbours (P_nbr per candidate); if chains exhausted follow shared_with} -> dedupe (newest numeric session first across categories, then version) -> P_r with only retrieved nodes. Stop reasons: sufficient, exhausted, t_max, fixed_k (`fixed_k_exceeded_at_start` flagged when step 1 hits budget), anchor_only, no_categories, no_memory (plus latest_all, all_nodes, newest_selected in non-search ablation modes). Fallbacks: P_sel -> all categories, P_suf -> NO, P_nbr -> don't add.
+- Variants (spec §9.4 + D2): V1 latest_all, V2 all_nodes, V4 newest_selected, V6 start context only (top-k ∪ newest, no loop), V7 older-only expansion (no shared jump), V8 no shared jump, V9 = full (default), V10 no dedupe, V11 fixed_k=4 instead of P_suf (override `--fixed-k` in eval to match V9's mean nodes), V9-SPEC original top-1 similarity anchor only (no newest). V0 = engine `rsum`. `ChainRsumConfig.grounded_pm` toggles D3 step 5 for ablations.
 - Trace events (read): categories_selected, anchor{score}, sufficiency{step, sufficient, missing}, expand{node_id, via, added, reason}, shared_jump, stop_reason, dedupe, memory_injected, response.
 - JSON mode: P_sel and P_cat answer with JSON arrays, which Groq's JSON mode rejects (HTTP 400), so they run with `json_mode=False` (tolerant parser + retry); P_suf/P_nbr use JSON mode.
 - Web app: SSE events from POST /chats/{id}/messages: user_message, trace{engine,...}, token{engine,text}, reply{engine,message}, error{engine,message,daily,model_status}, done. Memory session ids are `c<chat_id>.s<n>`; only messages after `chats.written_upto_id` are written.
 - Decision calls use `chat_json` (JSON mode, retry once restating schema, then caller's safe fallback). Read-path judge calls (P_sel, P_suf, P_nbr) must use `judge_json` so they are logged.
-- Prompts live verbatim in `app/prompts/*.txt` (spec §6; Rsum Tables 1–2), never inline in code; placeholders `${name}`.
+- Prompts live verbatim in `app/prompts/*.txt` (spec §6; Rsum Tables 1–2; deviation: `P_m.txt` step 5 grounding line added by D3), never inline in code; placeholders `${name}`.
 - Engines: `write(session)` after a session, `respond(context)` per user turn; all LLM calls pass `purpose=` for metering; final response call goes through `MemoryEngine._response_messages()` so the response style is identical across engines.
 - Eval protocol: evaluation session = session 5; past sessions 1–4 written to memory first. MSC: Speaker 1 = user, Speaker 2 = assistant, only Speaker 2 turns are targets (paper scored both speakers). CareCall: system = assistant.
 - Response style: `paper` (default, verbatim prompts) vs `chat` (adds prompts/style_chat.txt as a system message to every engine). Always report which one.
@@ -106,7 +106,7 @@ The chat/decision provider+model is selectable per request (`make_llm(provider, 
 - LLM response cache keyed on (provider, model, messages, params): free-tier quota + reproducible runs + demo Replay.
 - No training now; judge_log from day one so a local judge can be distilled later (summarizer stays an API LLM).
 - Reflective search (P_suf + P_nbr expansion + shared jump) is the core contribution and must stay in the main system (user, 2026-12-02). Fixed-context reading is only the V11 ablation.
-- Approved 2026-12-02 (docs/design note): D2 read starts from top-k similar ∪ newest version per chain (k pending, proposed 2); D3 grounded P_m line ("use only… do not add details"; Rsum prompts stay verbatim); D4 dynamic hierarchical categories = Phase 4d after Review 1.
+- Approved 2026-12-02 (docs/design note): D2 read starts from top-k similar ∪ newest version per chain (implemented with default `k=2`); D3 grounded P_m line ("use only… do not add details"; Rsum prompts stay verbatim — implemented in `app/prompts/P_m.txt` step 5); D4 dynamic hierarchical categories = Phase 4d after Review 1 (not yet implemented).
 
 ## Known issues
 - Gemini lists models that 404 for new users (e.g. `gemini-2.5-flash`); first `gemini-3.8-flash` call can take ~45 s (cold start). Check with `check_providers` before trusting a model.
@@ -114,19 +114,19 @@ The chat/decision provider+model is selectable per request (`make_llm(provider, 
 - gpt-oss with the verbatim paper prompts writes ~200-word Markdown replies vs ~24-word MSC references, roughly halving F1/BLEU; `--style chat` fixes length. Paper numbers came from gpt-3.5-turbo-0301.
 - Health/Work preset: with gpt-oss-120b, Rsum's rewritten memory kept "analyst ... promoted to manager", so Rsum answers question B correctly (2 short sessions don't trigger overwrite loss). Plan expected Rsum to fail B — open question for the user.
 - Groq free tier per model: 1000 requests/day, 8000 tokens/min and **200k tokens/day** (≈100-130 replies/day). Daily-cap 429s are detected (`LLMError.daily`); the runner waits up to `--quota-wait-hours`, the app should fail fast.
-- **Anchor can pick an outdated version** (live check 2026-12-02): for "What should I cook tonight?" ChainRsum anchored Diet v1 (meat) over v2 (vegetarian) by cosine, P_suf accepted it, and it suggested steak; Rsum answered correctly. Fix approved: D2 (top-k ∪ newest) — not implemented yet.
-- **P_m adds unstated details** (fabrication): e.g. "bank analyst" became "assesses credit risk, prepares reports, supervises a team". Fix approved: D3 grounded P_m line — not implemented yet.
+- **Anchor can pick an outdated version** (pre-D2 live check 2026-12-02): for "What should I cook tonight?" ChainRsum anchored Diet v1 (meat) over v2 (vegetarian) by cosine, P_suf accepted it, and it suggested steak; Rsum answered correctly. **Fix implemented (D2):** `anchors_per_chain=2`, `include_newest=True` (`config.py`, `searcher.py`); old single-anchor behavior preserved as `V9-SPEC`. Re-run live A/B/C check to confirm.
+- **P_m adds unstated details** (fabrication): e.g. "bank analyst" became "assesses credit risk, prepares reports, supervises a team". **Fix implemented (D3):** step 5 grounding line in `app/prompts/P_m.txt`; quantitative audit pending Phase 7.
 - **Subtopic crowding:** flat categories absorb subtopics (CareCall: Diet/Appetite/Activity merged into Health). Planned fix: D4 / Phase 4d.
 - Rule-based `delta` is often the whole new text because P_m rephrases everything.
-- `gemini-3.8-flash` chat can return 503 "high demand" for minutes; Groq is the default.
+- `write_chat()` does **not** advance `written_upto_id` / `session_count` if `P_cat` fails (`parse_ok=False`) or `P_m` skips a category due to `LLMError` (marks `write_status='error'` with `incomplete`/`partial` details so messages can be retried). `delete_memory()` wipes profile memory and `judge_log`, while shared local `llm_cache`/`embed_cache` rows are kept for quota/reproducibility.
 - Only Python 3.13 installed locally; code targets ≥3.11 (Docker image will be 3.11).
 
 ## Status
 - Phase order (plan §6, §6c, §6d): 0 setup, 1 Rsum, 2 write path, 3 read path, 4a backend API, 4b core UI, **★ Review 1 (~40%): freeze branch + tag `review-1`**, 4c full UI + Docker, 4d dynamic hierarchical categories, 5 eval harness (build only), 6 demo polish, **7 all metric runs + analysis + report**. Phases 0-6 are verified by unit tests and functional checks only.
-- Done: Phases 0-3, 4a (API, 102 backend tests) and 4b (UI) on stacked branches; current branch `feat/phase4-web-app`.
+- Done: Phases 0-3, 4a (API), 4b (UI), D2 (`k=2`), D3, `V9-SPEC`, and Phase A hardening (**124 backend tests** passing via `pytest -q`, clean `tsc --noEmit`).
 - Pulled forward from 4c at the user's request (2026-12-02): Live **My memory** page (topics, current version, history, saved time + source chat link, export, delete). Nodes now carry `created_at`.
-- Live checks done 2026-12-02: write path on Health/Work and CareCall #0 (OK); A/B/C: Rsum A✓ B✓ C✓(injects all); ChainRsum A✗ (outdated anchor) B✓ C✓ (no memory).
-- Design update approved 2026-12-02 (docs/design/2026-12-02_retrieval-and-hierarchy-update.md; plan §6d): D1 keep reflective loop, D2 top-k ∪ newest start, D3 grounded P_m, D4 hierarchical categories as Phase 4d.
-- **Before freezing `review-1`:** get k from the user (proposed 2), implement D2 + D3 (+ variants V9-spec, updated V11, tests), re-run the live A/B/C check, warm the cache, then freeze.
-- Kept for Phase 7: pilot benchmark `data/runs/msc-s5-n10-paper-openai_gpt-oss-120b/` (9 dialogs, paper style; Rsum F1 9.29 vs context-only 8.42, not significant).
+- Live checks done 2026-12-02 (pre-D2): write path on Health/Work and CareCall #0 (OK); A/B/C: Rsum A✓ B✓ C✓(injects all); ChainRsum A✗ (outdated anchor) B✓ C✓ (no memory).
+- Design update approved 2026-12-02 (docs/design/2026-12-02_retrieval-and-hierarchy-update.md; plan §6d): D1 keep reflective loop, D2 top-k ∪ newest start (**implemented, k=2**), D3 grounded `P_m` (**implemented**, toggleable via `grounded_pm`), D4 hierarchical categories as Phase 4d (planned).
+- **Review 1 / Phase A status:** D2 (`k=2`), D3, `V9-SPEC`, updated `V11` (`fixed_k=4`, `--fixed-k` override + `fixed_k_exceeded_at_start` flag), safe write-cursor handling, orphan-category prevention, `embed_model` / vector-dimension checks, numeric cross-category `dedupe()`, normalized `shared_with` (+ multi-category guidance in `P_cat.txt`), `K`-cap retry-once enforcement, 6-session `long_life_changes` preset, enhanced `eval/runner.py` (chunking, trace summaries, resume dedupe, CLI overrides), and 76-pair `calibrate_gamma.py` (`--quick`, `--save-json`) are all implemented. Still requiring live API keys: re-run live A/B/C + 6-session checks to warm `data/chainrsum.db`, and run `python -m scripts.calibrate_gamma --save-json data/runs/gamma_cal.json`.
+- Kept for Phase 7 (local only; `data/` is git-ignored): pilot benchmark `data/runs/msc-s5-n10-paper-openai_gpt-oss-120b/` (9 dialogs, paper style; Rsum F1 9.29 vs context-only 8.42, not significant).
 - Next after Review 1: Phase 4c, then 4d (hierarchical categories) — only when the user says to start.

@@ -81,6 +81,31 @@ class MemoryStore:
         with db.write_lock:
             db.conn().executescript(SCHEMA)
 
+    def stored_embed_models(self) -> set[str]:
+        """Distinct non-empty embedding model ids stored for this profile."""
+        models: set[str] = set()
+        for table in ("categories", "nodes"):
+            rows = self.db.query_all(
+                f"SELECT DISTINCT embed_model FROM {table} "
+                "WHERE profile=? AND embed_model IS NOT NULL AND embed_model != ''",
+                (self.profile,),
+            )
+            models.update(r["embed_model"] for r in rows)
+        return models
+
+    def check_embed_model(self, embed_model: str | None = None) -> None:
+        """Fail loudly if stored vectors were written with a different embedding model."""
+        current = self.embed_model if embed_model is None else embed_model
+        if not current:
+            return
+        stored = self.stored_embed_models()
+        if stored and stored != {current}:
+            raise ValueError(
+                f"Embedding model mismatch for profile {self.profile!r}: stored vectors use "
+                f"{sorted(stored)}, but current embedder is {current!r}. "
+                "Re-embed memory or switch EMBED_PROVIDER/EMBED_MODEL back."
+            )
+
     # ------------------------------------------------------------ categories
     def categories(self) -> list[Category]:
         rows = self.db.query_all(
@@ -194,7 +219,11 @@ class MemoryStore:
     # ---------------------------------------------------------- maintenance
     def delete_all(self) -> None:
         """'Delete my memory': wipe this profile's categories, chains, engine state and
-        logged judge decisions (which contain the user's messages)."""
+        logged judge decisions (which contain the user's messages).
+
+        Note: shared local `llm_cache` / `embed_cache` tables are retained because they
+        are keyed by request hash across profiles for quota efficiency and reproducibility.
+        """
         for t in ("nodes", "categories", "engine_state", "judge_log"):
             self.db.execute(f"DELETE FROM {t} WHERE profile=?", (self.profile,))
 

@@ -242,3 +242,92 @@ def test_preprocess_drops_empty_turns(store):
     write_session(s, store, llm, KeywordEmbed(), trace=tr)
     assert tr.of_type("session_received")[0]["turns"] == 1
     assert "User: hi there" in llm.inner.prompts[0]
+
+
+def test_shared_fact_links_ignore_case_and_punctuation(store):
+    _, n2, _, _, _ = _write_s1_s2(store, s2_facts=pcat(
+        ("Health", "Walks to the bank every day."), ("Work", "walks to the bank every day")))
+    by = {n.category: n for n in n2}
+    assert by["Health"].shared_with == ["Work"] and by["Work"].shared_with == ["Health"]
+
+
+def test_within_category_fact_dedupe_ignores_case_and_punctuation(store):
+    llm = CachedLLM(ScriptedLLM([pcat(
+        ("Health", "Eats meat daily."), ("Health", "eats meat daily"))]), db=None)
+    nodes = write_session(S1, store, llm, KeywordEmbed(), ChainRsumConfig(gamma=0.64))
+    assert len(nodes) == 1
+    pm = [p for p in llm.inner.prompts if "ONE category: Health." in p][0]
+    assert pm.lower().count("eats meat daily") == 1
+
+
+def test_no_orphan_category_when_pm_fails_or_embed_fails(store):
+    # Case 1: P_m fails for a brand-new category -> no orphan category left behind.
+    llm = CachedLLM(ScriptedLLM([pcat(("Pets", "adopted a dog"))], fail_pm_for={"Pets"}), db=None)
+    tr = Trace()
+    nodes = write_session(S1, store, llm, KeywordEmbed(), trace=tr)
+    assert nodes == [] and store.categories() == []
+    assert tr.of_type("node_skipped")[0]["category"] == "Pets"
+
+    # Case 2: node embedding fails after assign_categories -> no orphan category left behind.
+    class FailOnSecondEmbed(KeywordEmbed):
+        def __init__(self):
+            super().__init__()
+            self._entries = 0
+
+        def embed(self, texts):
+            self._entries += 1
+            if self._entries == 2:
+                raise LLMError("embedding outage")
+            return super().embed(texts)
+
+    llm2 = CachedLLM(ScriptedLLM([pcat(("Pets", "adopted a dog"))]), db=None)
+    with pytest.raises(LLMError, match="embedding outage"):
+        write_session(S1, store, llm2, FailOnSecondEmbed())
+    assert store.categories() == [] and store.node_count() == 0
+
+
+def test_embed_model_mismatch_raises_clear_error(tmp_path):
+    db = Database(tmp_path / "mm.db")
+    st = MemoryStore(db, profile="p1", embed_model="gemini-embedding-001")
+    st.add_category(Category("Health", "x", np.ones(4, dtype=np.float32)))
+    st.append(Node("Health", 0, 1, "runs", embedding=np.ones(4, dtype=np.float32)))
+
+    other = MemoryStore(db, profile="p1", embed_model="all-MiniLM-L6-v2")
+    with pytest.raises(ValueError, match="Embedding model mismatch"):
+        write_session(S1, other, CachedLLM(ScriptedLLM([]), db=None), KeywordEmbed())
+
+
+def test_k_cap_retries_once_and_records_trace_metadata():
+    class VerboseLLM:
+        provider, model = "fake", "verbose"
+
+        def __init__(self):
+            self.calls = []
+
+        def list_models(self):
+            return [self.model]
+
+        def chat(self, messages, temperature=0.0, json_mode=False, max_tokens=None):
+            p = messages[0]["content"]
+            self.calls.append(p)
+            if "AI memory manager" in p:
+                return ChatResult(text=pcat(("Health", "runs")), provider="fake", model="verbose")
+            if "Compress the following memory" in p:
+                return ChatResult(text="One. Two.", provider="fake", model="verbose")
+            return ChatResult(text="A. B. C. D.", provider="fake", model="verbose")
+
+    st = MemoryStore(Database(":memory:"), profile="p", embed_model="kw-emb")
+    llm = CachedLLM(VerboseLLM(), db=None)
+    tr = Trace()
+    nodes = write_session(S1, st, llm, KeywordEmbed(), ChainRsumConfig(K=2), tr)
+    assert nodes[0].text == "One. Two."
+    ev = tr.of_type("node_created")[0]
+    assert ev["k_retried"] is True and ev["sentence_count"] == 2 and ev["over_k_cap"] is False
+    assert any("Compress the following memory" in p for p in llm.inner.calls)
+
+
+def test_ungrounded_pm_omits_step5(store):
+    llm = CachedLLM(ScriptedLLM([pcat(("Health", "eats meat daily"))]), db=None)
+    write_session(S1, store, llm, KeywordEmbed(), ChainRsumConfig(grounded_pm=False))
+    pm = [p for p in llm.inner.prompts if "ONE category: Health." in p][0]
+    assert "do not add details" not in pm

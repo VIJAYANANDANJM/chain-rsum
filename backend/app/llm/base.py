@@ -62,6 +62,11 @@ class EmbedClient(Protocol):
 
 def cosine(a: np.ndarray, b: np.ndarray) -> float:
     """Cosine similarity of two 1-D vectors (0.0 if either is all zeros)."""
+    if a.shape != b.shape:
+        raise ValueError(
+            f"Embedding dimension mismatch ({a.shape} vs {b.shape}). "
+            "Stored vectors and the configured embedding model must match."
+        )
     na = float(np.linalg.norm(a))
     nb = float(np.linalg.norm(b))
     if na == 0.0 or nb == 0.0:

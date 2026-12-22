@@ -1,7 +1,6 @@
 # Design update — 2 Dec 2026: anchor fix, grounded summaries, dynamic hierarchical categories
 
-**Status:** approved in principle by the project owner on 2026-12-02. **Nothing in this note is implemented yet.**
-One parameter is still open: the value of *k* (see D2).
+**Status:** D1 (retained), **D2 (`k=2`, `include_newest=True`) and D3 (`P_m.txt` step 5) are implemented in code** (with `V9-SPEC` preserving the original single-anchor start, `V11` using `fixed_k=4` with `--fixed-k` CLI override, and `grounded_pm` toggling D3 for ablations). **D4 (dynamic hierarchical categories) remains planned for Phase 4d (not implemented yet).**
 **Related:** build plan §6 and §6d (`Plans_Contexts/ChainRsum_Build_Plan.md`), spec §4.4 and §6
 (`Zeroth_Review/context.md/ChainRsum_Project_Context.md`).
 
@@ -165,10 +164,10 @@ Results will be reported whichever way they come out, including if a simpler var
 | Item | Phase | Status |
 |---|---|---|
 | D1 reflective loop retained | — | decided (no code change) |
-| D2 top-k ∪ newest starting context | before the Review 1 freeze | approved; **waiting for k** |
-| D3 grounded `P_m` line | before the Review 1 freeze | approved |
-| D4 dynamic hierarchical categories | new **Phase 4d**, after Review 1 (≈1 week) | approved as a planned extension |
-| New ablation variants | with D2 (V9-spec, V11 update), with D4 (V9-flat) | planned |
+| D2 top-k ∪ newest starting context | Review 1 | **implemented (`k=2`, `include_newest=True`)** |
+| D3 grounded `P_m` line | Review 1 | **implemented (`P_m.txt` step 5, `grounded_pm` toggle)** |
+| D4 dynamic hierarchical categories | new **Phase 4d**, after Review 1 (≈1 week) | approved as a planned extension (not implemented) |
+| New ablation variants | with D2 (`V9-SPEC`, `V11` `fixed_k=4` + `--fixed-k`), with D4 (`V9-flat`) | `V9-SPEC` and `V11` **implemented**; `V9-flat` planned with D4 |
 
-Review 1 demo: show D2 and D3 working (question A correct). Present D4 as the next step, using the CareCall
-`Health` example to motivate it.
+Review 1 demo: re-run the live A/B/C and 6-session stress presets with API keys to confirm D2/D3 and capture `P_nbr`
+traces in `data/chainrsum.db`. Present D4 as the next step, using the CareCall `Health` example to motivate it.

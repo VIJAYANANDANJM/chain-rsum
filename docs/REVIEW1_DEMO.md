@@ -16,7 +16,7 @@ what to say about results and next steps. Setup details are in `README.md` → *
 | 4a Backend API | FastAPI + streaming (SSE), local accounts, Live/Lab profiles, automatic memory writes, model registry |
 | 4b Web UI | Live mode (chat list, model picker, streaming, "Memory used" chip, **My memory** page) and Lab mode (Compare, demo preset, End/Next session, Memory Inspector) |
 
-Tests: **102 backend unit/API tests** (`cd backend && python -m pytest -q`), plus frontend type-check, lint and build.
+Tests: **124 backend unit/API tests** (`cd backend && python -m pytest -q`), plus frontend type-check, lint and build.
 
 ---
 
@@ -51,15 +51,22 @@ Point to make: memory is written **after** a session and kept as **versions**, s
    injects its whole summary (~290 tokens). This shows the targeted-reading advantage (limitation L4 in the
    report).
 
-### Part 3 — An honest finding and the fix (2 min)
-Ask **A** *"What should I cook tonight?"*. ChainRsum **may suggest meat**, while Rsum answers correctly.
+### Part 3 — Fixes implemented after the pre-D2 finding (2 min)
+On the earlier pre-D2 live check, asking **A** *"What should I cook tonight?"* could pick *Diet v1* (meat) over
+*Diet v2* (vegetarian) because pure cosine similarity measured topic, not recency.
 
-- **Why:** the spec picks the starting node by cosine similarity, and here the older *Diet v1* scored slightly
-  higher than *Diet v2*. The sufficiency check cannot know a newer version exists.
-- **Approved fix (D2):** start from the top-k most similar versions **plus the newest version**, then run the same
-  reflective loop. Also approved (D3): a grounding line so summaries do not invent details.
-  See `docs/design/2026-12-02_retrieval-and-hierarchy-update.md`.
+- **Implemented fix (D2):** start from the top-2 most similar versions **plus the newest version**, then run the
+  same reflective loop. The old single-anchor behavior stays available as `chainrsum:V9-SPEC` for ablations.
+- **Implemented fix (D3):** step-5 grounding line in `P_m.txt` (*"do not add details"*); toggleable via
+  `ChainRsumConfig.grounded_pm` / `--no-grounded` for ablations.
+- **Phase A hardening added:** safe write-cursor handling on failed `P_cat`/`P_m`, orphan-category prevention,
+  `embed_model` and dimension mismatch checks, numeric cross-category `dedupe()`, normalized `shared_with` links
+  (with multi-category guidance in `P_cat.txt`), `K`-cap retry-once enforcement, a **6-Session Stress Test**
+  preset (`long_life_changes`) to exercise deep-chain `P_nbr` expansion and cross-category links, and expanded
+  `eval/runner.py` (chunking, trace summaries, resume dedupe, CLI overrides) + 76-pair `calibrate_gamma.py`.
 - **Next extension (D4):** dynamic hierarchical categories (topics split into subtopics as they grow).
+- *Note:* re-run both Lab presets once with live API keys before the review to warm `data/chainrsum.db` and record
+  post-D2/D3 `P_nbr` traces.
 
 ---
 
@@ -68,7 +75,7 @@ Ask **A** *"What should I cook tonight?"*. ChainRsum **may suggest meat**, while
 | Item | Result |
 |---|---|
 | γ calibration (Gemini embeddings) | spec's γ = 0.5 → 50% of category pairs judged correctly; tuned γ = 0.64 → 88% |
-| Pilot benchmark, MSC session 5, 9 dialogs, `gpt-oss-120b` | Rsum F1 9.29 (95% CI 7.41–11.06) vs context-only 8.42 (6.69–10.38); the difference is **not significant** at this size |
+| Pilot benchmark, MSC session 5, 9 dialogs, `gpt-oss-120b` *(local run; `data/` is git-ignored)* | Rsum F1 9.29 (95% CI 7.41–11.06) vs context-only 8.42 (6.69–10.38); the difference is **not significant** at this size |
 | Why F1 is lower than the paper's 20.48 | the model writes ~200-word replies vs ~24-word human references; the paper used gpt-3.5 |
 | Free-tier constraint | Groq allows ~200k tokens/day per model, so full benchmarks are scheduled for Phase 7 with a quota plan |
 
@@ -78,7 +85,7 @@ Ask **A** *"What should I cook tonight?"*. ChainRsum **may suggest meat**, while
 
 | Phase | Work |
 |---|---|
-| D2 + D3 | anchor fix (top-k + newest) and grounded summaries |
+| D2 + D3 | **Done** — anchor fix (`top-2 ∪ newest`) and grounded `P_m` (plus `V9-SPEC`, updated `V11` `fixed_k=4`, Phase A hardening) |
 | 4c | Write trace / Rsum / Stats inspector tabs, Cached replay toggle, Docker |
 | 4d | dynamic hierarchical categories |
 | 5 | evaluation harness (LoCoMo loader, BERTScore, LLM judge, Eval page) |

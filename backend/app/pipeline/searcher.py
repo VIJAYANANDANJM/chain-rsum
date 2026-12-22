@@ -78,6 +78,7 @@ def search(query: str, store: MemoryStore, llm, embedder, cfg: ChainRsumConfig,
 
     # ---- R2 + R4: starting context per selected chain (D2) -----------------
     # top-k versions by cosine similarity ∪ the newest version (current state).
+    store.check_embed_model(getattr(embedder, "model", ""))
     q = embedder.embed([query])[0]
     m_ret: list[Node] = []
     roles: dict[str, str] = {}
@@ -108,6 +109,7 @@ def search(query: str, store: MemoryStore, llm, embedder, cfg: ChainRsumConfig,
     # ---- R5-R7: reflective expansion loop -----------------------------------
     visited = {n.node_id for n in m_ret}
     changed, stop = True, "t_max"
+    stop_extra: dict = {}
     for step in range(1, cfg.t_max + 1):
         ordered = order_nodes(m_ret, selected)
         if cfg.sufficiency:
@@ -121,6 +123,8 @@ def search(query: str, store: MemoryStore, llm, embedder, cfg: ChainRsumConfig,
                     break
         elif len(m_ret) >= cfg.fixed_k:
             stop = "fixed_k"
+            if step == 1:
+                stop_extra["fixed_k_exceeded_at_start"] = True
             break
 
         cands = [n for n in _frontier(store, ordered, cfg.expand) if n.node_id not in visited]
@@ -148,5 +152,5 @@ def search(query: str, store: MemoryStore, llm, embedder, cfg: ChainRsumConfig,
                 m_ret.append(cand)
                 roles[cand.node_id] = via
                 changed = True
-    trace.emit("stop_reason", reason=stop)
+    trace.emit("stop_reason", reason=stop, **stop_extra)
     return SearchResult(order_nodes(m_ret, selected), stop, selected, roles)

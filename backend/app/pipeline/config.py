@@ -13,6 +13,8 @@ class ChainRsumConfig:
     gamma: float = 0.64
     K: int = 6                  # per-chain sentence cap for P_m
 
+    # Write-side prompt grounding toggle (design update D3, 2026-12-02).
+    grounded_pm: bool = True
     # ---- read side (defaults = full ChainRsum, variant V9) ----------------
     # mode: "search"          select categories -> anchor -> expand/sufficiency loop
     #       "newest_selected" select categories -> newest node of each (no loop)   [V4]
@@ -27,7 +29,10 @@ class ChainRsumConfig:
     include_newest: bool = True
     expand: str = "both"        # "none" [V6] | "older" (one direction) [V7] | "both"
     sufficiency: bool = True    # False -> stop at fixed_k nodes instead of P_suf [V11]
-    fixed_k: int = 4            # V11: node budget (start context is up to k+1 per chain)
+    # Total node budget for V11. Under D2 (anchors_per_chain=2, include_newest=True),
+    # selecting >=2 categories already yields 4-6 start nodes, so benchmark runs should
+    # override --fixed-k to match V9's average retrieved node count.
+    fixed_k: int = 4
     shared_fallback: bool = True  # jump via shared_with when chains are exhausted [V9 vs V8]
     dedupe: bool = True         # remove repeated sentences across retrieved nodes [V10]
     t_max: int = 6              # max expansion steps per query

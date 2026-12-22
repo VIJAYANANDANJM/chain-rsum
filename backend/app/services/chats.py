@@ -327,6 +327,8 @@ class ChatService:
             self.db.execute("UPDATE chats SET write_status='writing' WHERE id=?", (chat_id,))
             session_id = f"c{chat_id}.s{chat['session_count'] + 1}"
             summary: dict = {"session_id": session_id, "nodes": [], "rsum_updated": False}
+            incomplete_reasons: list[str] = []
+            pending_states: list[tuple[str, dict]] = []
             try:
                 llm = self.registry.get(chat["provider"], chat["model"])
                 for spec in specs:
@@ -335,16 +337,42 @@ class ChatService:
                     trace = Trace(sink=(lambda ev, sp=spec: sink({"engine": sp, **ev})) if sink else None)
                     for part in chunk_session(Session(turns, session_id), self.s.write_chunk_tokens):
                         eng.write(part, trace)
-                    summary["nodes"] += [e["node_id"] for e in trace.of_type("node_created")]
-                    if spec != LIVE_ENGINE:
-                        MemoryStore(self.db, chat["profile_id"]).save_engine_state(spec, eng.get_state())
-                        summary["rsum_updated"] = True
+                    if spec == LIVE_ENGINE:
+                        for ev in trace.of_type("facts_extracted"):
+                            if not ev.get("parse_ok", True):
+                                incomplete_reasons.append(
+                                    "fact extraction failed (invalid JSON or provider error)"
+                                )
+                        for ev in trace.of_type("node_skipped"):
+                            if ev.get("reason") != "empty update":
+                                incomplete_reasons.append(
+                                    f"skipped {ev.get('category', 'category')}: {ev.get('reason', 'error')}"
+                                )
+                        summary["nodes"] += [e["node_id"] for e in trace.of_type("node_created")]
+                    else:
+                        pending_states.append((spec, eng.get_state()))
             except Exception as e:  # noqa: BLE001 - recorded on the chat for the UI
                 daily = getattr(e, "daily", False)
                 summary = {"session_id": session_id, "error": str(e)[:300], "daily": daily}
                 self.db.execute("UPDATE chats SET write_status='error', last_write=? WHERE id=?",
                                 (json.dumps(summary | {"at": time.time()}), chat_id))
                 return {"status": "error", **summary}
+            if incomplete_reasons:
+                # Never advance written_upto_id past a failed P_cat / P_m step so the
+                # user's messages can be retried instead of being silently lost.
+                summary.update({
+                    "error": "; ".join(incomplete_reasons)[:300],
+                    "incomplete": incomplete_reasons,
+                    "partial": bool(summary["nodes"]),
+                    "daily": False,
+                    "at": time.time(),
+                })
+                self.db.execute("UPDATE chats SET write_status='error', last_write=? WHERE id=?",
+                                (json.dumps(summary), chat_id))
+                return {"status": "error", **summary}
+            for spec, state in pending_states:
+                MemoryStore(self.db, chat["profile_id"]).save_engine_state(spec, state)
+                summary["rsum_updated"] = True
             summary["at"] = time.time()
             self.db.execute(
                 "UPDATE chats SET written_upto_id=?, session_count=session_count+1, "
@@ -416,6 +444,8 @@ class ChatService:
         return data
 
     def delete_memory(self, user: dict, profile_id: str | None = None) -> None:
+        """Delete a profile's stored memory and judge logs. Shared `llm_cache` /
+        `embed_cache` rows are kept locally for quota efficiency and reproducibility."""
         pid = self._profile_for(user, profile_id)
         MemoryStore(self.db, pid).delete_all()
         # chats already seen are treated as written, so deleted memory is not re-learned
