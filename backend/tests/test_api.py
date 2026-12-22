@@ -375,3 +375,51 @@ def test_import_live_chats_to_sandbox_leaves_live_untouched(client):
     # Live chats and Live memory were not altered at all by the export
     assert c.get("/api/chats?mode=live").json() == live_chats_before
     assert c.get("/api/memory").json() == live_mem_before
+
+
+def test_write_chat_does_not_advance_cursor_on_pcat_failure(tmp_path):
+    class BadPcat(SmartFake):
+        def _answer(self, p: str):
+            if "AI memory manager" in p:
+                return "P_cat", "not valid json at all"
+            return super()._answer(p)
+
+    c, _, _ = make_client(tmp_path, BadPcat())
+    signup(c)
+    chat = c.post("/api/chats", json={"mode": "live"}).json()
+    send(c, chat["id"], "I work as an analyst at a bank.")
+    done = events(c.post(f"/api/chats/{chat['id']}/end"))[-1][1]
+    assert done["status"] == "error" and "fact extraction failed" in done["error"]
+    row = c.get("/api/chats?mode=live").json()[0]
+    assert row["write_status"] == "error" and row["written_upto_id"] == 0 and row["unwritten"] >= 1
+
+
+def test_write_chat_does_not_advance_cursor_on_pm_skip(tmp_path):
+    class BadPm(SmartFake):
+        def chat(self, messages, temperature=0.0, json_mode=False, max_tokens=None):
+            if "ONE category:" in messages[-1]["content"]:
+                raise LLMError("HTTP 500")
+            return super().chat(messages, temperature=temperature, json_mode=json_mode,
+                              max_tokens=max_tokens)
+
+    c, _, _ = make_client(tmp_path, BadPm())
+    signup(c)
+    chat = c.post("/api/chats", json={"mode": "live"}).json()
+    send(c, chat["id"], "I work as an analyst at a bank.")
+    done = events(c.post(f"/api/chats/{chat['id']}/end"))[-1][1]
+    assert done["status"] == "error" and "skipped" in done["error"]
+    row = c.get("/api/chats?mode=live").json()[0]
+    assert row["write_status"] == "error" and row["written_upto_id"] == 0
+
+
+def test_long_life_changes_preset_registered_and_loadable(client):
+    c, _, _ = client
+    presets = c.get("/api/lab/presets").json()
+    ids = {p["id"]: p for p in presets}
+    assert "health_work" in ids and "long_life_changes" in ids
+    assert ids["long_life_changes"]["sessions"] == 6
+    assert len(ids["long_life_changes"]["questions"]) == 5
+    evs = events(c.post("/api/lab/presets/long_life_changes/load", json={}))
+    kinds = [e for e, _ in evs]
+    assert kinds.count("session_loaded") == 6 and kinds.count("write_done") == 6
+    assert evs[-1][0] == "preset_ready"

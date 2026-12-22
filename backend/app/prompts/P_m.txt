@@ -7,6 +7,9 @@ Follow these steps:
 3. If a new fact contradicts an old one, write the CURRENT state and note the change
    (for example "now vegetarian (previously ate meat)").
 4. Combine old and new information into one clear memory of at most ${K} sentences.
+   Keep speakers clearly separated with "User:" and "Bot:" prefixes when facts exist for
+   both speakers (omit "Bot:" if there are no bot facts); never drop one speaker's facts or
+   mix up who did what.
 5. Use only information from the previous memory and the new facts; do not add details.
 [Previous Memory] ${M_prev}
 [New Facts] ${facts}

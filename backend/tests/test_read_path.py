@@ -375,3 +375,40 @@ def test_v9_spec_engine_spec():
     eng = make_engine("chainrsum:V9-spec", CachedLLM(JudgeLLM(), None), embedder=VecEmbed(),
                       log_db=Database(":memory:"))
     assert eng.variant == "V9-SPEC" and eng.cfg.anchors_per_chain == 1 and not eng.cfg.include_newest
+
+
+def test_dedupe_prefers_newer_session_across_categories_and_numeric_ids():
+    # Session 10 v1 must beat session 2 v2 across different categories (numeric session order).
+    old = Node("Work", 2, 2, "Shared fact. Old detail.")
+    newer = Node("Health", 1, 10, "Shared fact. New detail.")
+    items, removed = dedupe([old, newer])
+    assert removed == 1
+    by_id = {n.node_id: t for n, t in items}
+    assert by_id["Health#1"] == "Shared fact. New detail."
+    assert by_id["Work#2"] == "Old detail."
+
+
+def test_v11_flags_fixed_k_exceeded_at_start():
+    # Default V11 has anchors_per_chain=2, include_newest=True, fixed_k=4.
+    # Selecting both Health (2) and Work (2) starts with 4 nodes -> hits fixed_k at step 1.
+    res, tr, j = run(QB, cfg=VARIANTS["V11"], judge=JudgeLLM(sel={QB: ["Health", "Work"]}))
+    assert res.stop_reason == "fixed_k"
+    stop = tr.of_type("stop_reason")[0]
+    assert stop["fixed_k_exceeded_at_start"] is True
+    assert "P_nbr" not in j.kinds and "P_suf" not in j.kinds
+
+
+def test_search_rejects_embed_model_mismatch(tmp_path):
+    db = Database(tmp_path / "sm.db")
+    st = MemoryStore(db, profile="p", embed_model="gemini-embedding-001")
+    st.add_category(Category("Work", "jobs"))
+    st.append(Node("Work", 0, 1, "analyst", embedding=np.ones(4, dtype=np.float32)))
+    other = MemoryStore(db, profile="p", embed_model="all-MiniLM-L6-v2")
+    with pytest.raises(ValueError, match="Embedding model mismatch"):
+        run(QB, store=other)
+
+
+def test_cosine_dimension_mismatch_raises_clear_error():
+    from app.llm.base import cosine
+    with pytest.raises(ValueError, match="Embedding dimension mismatch"):
+        cosine(np.ones(4, dtype=np.float32), np.ones(3, dtype=np.float32))

@@ -70,11 +70,14 @@ def extract_facts(llm, session: Session, categories: list[Category]) -> JsonResu
 
 
 def assign_categories(facts: list[Fact], store: MemoryStore, embedder, gamma: float,
-                      session_id, trace: Trace | None = None) -> list[Fact]:
+                      session_id, trace: Trace | None = None, *,
+                      commit: bool = True, created_out: list[Category] | None = None) -> list[Fact]:
     """Map each proposed label to an existing category (exact or cosine >= γ) or create it.
 
     New categories are embedded as "name: example facts" and are themselves merge
-    targets for later labels in the same session.
+    targets for later labels in the same session. When `commit=False`, new Category
+    objects are appended to `created_out` instead of being written to SQLite immediately,
+    so callers can persist them only after node updates and embeddings succeed.
     """
     existing = {c.name: c for c in store.categories()}
     lower = {n.lower(): n for n in existing}
@@ -100,7 +103,11 @@ def assign_categories(facts: list[Fact], store: MemoryStore, embedder, gamma: fl
             if best is not None and score >= gamma:
                 mapping[l], action = best, "merged"
             else:
-                store.add_category(Category(l, descs[l], v, session_id))
+                cat = Category(l, descs[l], v, session_id)
+                if commit:
+                    store.add_category(cat)
+                if created_out is not None:
+                    created_out.append(cat)
                 candidates[l] = v
                 mapping[l], action = l, "created"
             if trace:

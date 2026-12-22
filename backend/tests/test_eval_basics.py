@@ -76,3 +76,68 @@ def test_score_pairs_and_summarize():
     ]
     s = summarize(rows)
     assert s["rsum"]["n"] == 1 and s["rsum"]["avg_memory_tokens"] == 10
+
+
+def test_trace_summary_overrides_and_extended_summarize():
+    from types import SimpleNamespace
+    from eval.runner import _build_chainrsum_cfg, _chainrsum_overrides, _trace_summary
+
+    trace = [
+        {"type": "categories_selected", "categories": ["Work"]},
+        {"type": "sufficiency", "step": 1, "sufficient": False},
+        {"type": "expand", "step": 1, "node_id": "Work#1", "added": True},
+        {"type": "shared_jump", "step": 2, "targets": ["Health#1"]},
+        {"type": "sufficiency", "step": 2, "sufficient": True},
+        {"type": "dedupe", "removed_sentences": 2},
+        {"type": "memory_injected", "nodes": ["Work#1", "Work#2"]},
+        {"type": "stop_reason", "reason": "sufficient"},
+    ]
+    ts = _trace_summary(trace)
+    assert ts["stop_reason"] == "sufficient" and ts["suf_steps"] == 2
+    assert ts["nbr_calls"] == 1 and ts["shared_jumps"] == 1 and ts["dedupe_removed"] == 2
+    assert ts["nodes"] == ["Work#1", "Work#2"]
+
+    args = SimpleNamespace(gamma=0.7, K=5, anchors_per_chain=1, include_newest=False,
+                           fixed_k=6, t_max=4, grounded=False)
+    ov = _chainrsum_overrides(args)
+    cfg = _build_chainrsum_cfg("chainrsum:V11", ov)
+    assert cfg.gamma == 0.7 and cfg.K == 5 and cfg.fixed_k == 6 and cfg.grounded_pm is False
+    assert cfg.sufficiency is False and cfg.include_newest is False
+
+    rows = [{
+        "engine": "chainrsum", "dialog_id": "d1", "turn_idx": 1,
+        "prediction": "hi", "reference": "hi", "memory_tokens": 12,
+        "usage": {"total_calls": 3, "prompt_tokens": 80, "completion_tokens": 10,
+                  "latency_s": 0.5, "embed_calls": 1},
+        "trace_summary": ts,
+    }]
+    mem_rows = [{
+        "engine": "chainrsum", "dialog_id": "d1",
+        "write_usage": {"total_calls": 4, "prompt_tokens": 100, "completion_tokens": 20, "embed_calls": 2},
+    }]
+    s = summarize(rows, mem_rows)["chainrsum"]
+    assert s["avg_completion_tokens_per_reply"] == 10
+    assert s["avg_latency_s_per_reply"] == 0.5
+    assert s["avg_embed_calls_per_reply"] == 1
+    assert s["avg_suf_steps_per_reply"] == 2 and s["avg_nbr_calls_per_reply"] == 1
+    assert s["stop_reasons"] == {"sufficient": 1}
+    assert s["avg_write_calls_per_dialog"] == 4 and s["avg_write_tokens_per_dialog"] == 120
+
+
+def test_calibrate_gamma_evaluate_pairs():
+    import numpy as np
+    from scripts.calibrate_gamma import DIFF, EXTENDED_DIFF, EXTENDED_SAME, SAME, evaluate_pairs
+
+    assert len(SAME) == 12 and len(DIFF) == 12
+    assert len(SAME) + len(EXTENDED_SAME) == 38 and len(DIFF) + len(EXTENDED_DIFF) == 38
+
+    class DummyEmb:
+        provider, model = "fake", "dummy"
+
+        def embed(self, texts):
+            # SAME pairs (first 4 texts) match identically; DIFF pairs (last 4) are orthogonal.
+            return np.asarray([[1.0, 0.0], [1.0, 0.0], [1.0, 0.0], [0.0, 1.0]], dtype=np.float32)
+
+    rep = evaluate_pairs([SAME[0]], [DIFF[0]], DummyEmb())
+    assert rep["n_same"] == 1 and rep["n_diff"] == 1
+    assert rep["best_accuracy"] == 1.0 and rep["default_gamma_accuracy"] == 1.0

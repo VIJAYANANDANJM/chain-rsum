@@ -3,11 +3,11 @@
 Long-term dialogue memory for LLM chatbots. This repo implements and compares two memory engines:
 
 - **Rsum**: the baseline from Wang et al., *Recursively summarizing enables long-term dialogue memory in large language models* (Neurocomputing 639, 2025). It keeps one global summary, rewrites it after every session and injects it into every reply.
-- **ChainRsum**: our system. It keeps a chain of *versioned* recursive summaries per category, so old facts are never overwritten. For each query it reads memory with a reflective search (category selection → similarity anchor → bidirectional neighbour expansion → LLM sufficiency check).
+- **ChainRsum**: our system. It keeps a chain of *versioned* recursive summaries per category, so old facts are never overwritten. For each query it reads memory with a reflective search (category selection → top-k similar + newest starting context → bidirectional neighbour expansion → LLM sufficiency check).
 
 The app has two modes:
 - **Live**: ChainRsum as a real assistant. Your chats are in the sidebar; what matters is remembered across chats (memory is saved automatically when you switch chats or after 30 minutes idle).
-- **Lab**: research view. Compare Rsum and ChainRsum side by side, load the Health/Work demo, end sessions explicitly and inspect the retrieval trace and the versioned chains. Lab uses separate sandbox memory.
+- **Lab**: research view. Compare Rsum and ChainRsum side by side, load the Health/Work demo or the 6-session stress test, end sessions explicitly and inspect the retrieval trace and the versioned chains. Lab uses separate sandbox memory.
 
 > Status: **Phase 4b** (backend API + core web UI). Remaining: full UI + Docker (4c), evaluation harness (5), demo polish (6), experiments (7). See `CLAUDE.md` for the current state.
 
@@ -39,7 +39,7 @@ Then follow **Run the web app** below.
 |---|---|---|
 | MSC | http://parl.ai/downloads/msc/msc_v0.1.tar.gz (extract) | `data/raw/msc/` |
 | CareCall (English) | https://raw.githubusercontent.com/naver-ai/carecall-memory/master/data/carecall-memory_en_auto_translated.json | `data/raw/carecall/` |
-| LoCoMo | https://raw.githubusercontent.com/snap-research/locomo/main/data/locomo10.json | `data/raw/locomo/` |
+| LoCoMo *(loader planned for Phase 5; not yet implemented)* | https://raw.githubusercontent.com/snap-research/locomo/main/data/locomo10.json | `data/raw/locomo/` |
 
 ## Run the web app
 
@@ -99,16 +99,27 @@ Ready when you see `Local: http://localhost:5173/`. The first start can take abo
    - The model picker above the message box switches between Groq and Gemini models.
    - **My memory** (bottom of the sidebar) shows everything saved about you, grouped by topic. Each topic shows its
      current version, when it was saved and which chat it came from; *Show earlier versions* reveals the history.
-     **Export my data** downloads your chats and memory as JSON; **Delete my memory** wipes it (chats stay).
+     **Export my data** downloads your chats and memory as JSON; **Delete my memory** wipes it (chats stay; shared
+     local `llm_cache`/`embed_cache` rows are kept for quota efficiency and reproducibility — delete
+     `data/chainrsum.db` to clear caches too).
 3. **Lab mode** (toggle at the top of the sidebar):
-   - Click **Load demo: Health / Work**. This writes two sessions into both Rsum and ChainRsum (about 30 s).
+   - Click **Demo: Health / Work (changing facts)** or **Demo: 6-Session Stress Test (history & cross-topic)**. The
+     6-session preset tests deep-chain `P_nbr` history recovery, multi-change diet updates, cross-category
+     `shared_with` links, and Rsum overwrite pressure.
    - Click the suggested questions. **Compare** shows Rsum and ChainRsum side by side.
    - The **Retrieval trace** and **Chains** tabs on the right show how ChainRsum searched its memory.
    - **End session** writes the current chat to memory; **Next session** starts a new one.
 
-> Known issue (fix approved, not yet implemented; see `docs/design/2026-12-02_retrieval-and-hierarchy-update.md`):
-> on the demo question *"What should I cook tonight?"*, ChainRsum can still pick the older "eats meat" memory
-> and suggest meat. Rsum answers it correctly.
+> **Update (D2 + D3 + Phase A fixes implemented):** `docs/design/2026-12-02_retrieval-and-hierarchy-update.md`
+> fixes D2 (**top-2 similar ∪ newest**) and D3 (`P_m.txt` step-5 grounding line *"do not add details"*) are
+> implemented in code, along with Phase A hardening: safe write-cursor handling on failed `P_cat`/`P_m`,
+> orphan-category prevention, embedding-model mismatch checks, numeric cross-category `dedupe()`,
+> normalized `shared_with` linking (+ multi-category guidance in `P_cat.txt`), `K`-cap retry-once enforcement,
+> the 6-session stress preset, eval runner chunking/trace summaries/hyperparameter overrides, and an expanded
+> 76-pair `calibrate_gamma.py` script (`--quick` for the original 24 pairs, `--save-json` for saved logs).
+> The older single-anchor behavior stays available as `chainrsum:V9-SPEC`. Dynamic hierarchical categories (D4)
+> remain planned for Phase 4d. Live API verification (warming the cache for both presets and running the expanded
+> γ calibration) is still pending.
 
 ### Stopping and resetting
 - Stop either server with **Ctrl + C** in its terminal.

@@ -5,6 +5,8 @@ Follow these steps:
 1. Read the session and extract durable facts (preferences, health, work, relationships, events, plans).
 2. Ignore small talk and facts that general knowledge already covers.
 3. Assign each fact to an EXISTING category if it fits. Propose a new category only if none fits.
+   If one fact clearly belongs to two categories (for example, running to improve heart health),
+   emit it once for each category using the exact same fact wording so those chains can be linked.
 4. Output a JSON array: [{"category": "...", "speaker": "user|bot", "fact": "..."}].
 [Existing categories] ${categories}
 [Session] ${session}
