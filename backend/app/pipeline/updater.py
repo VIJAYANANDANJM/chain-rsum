@@ -40,7 +40,8 @@ def enforce_k_cap(llm, category: str, text: str, K: int) -> tuple[str, bool]:
         return text, False
     prompt = (
         f"Compress the following memory for category {category} into at most {K} clear "
-        "sentences. Keep every key current fact and any noted changes from older facts. "
+        "sentences. Keep every key current fact, any noted changes from older facts, and "
+        "separate \"User:\" and \"Bot:\" prefixes when both speakers appear. "
         "Do not add any new details.\n"
         f"[Memory] {text}\n"
         "Output: [Updated Memory]"

@@ -21,9 +21,12 @@ class DialogueSample:
     past_sessions: list[Session]   # written to memory before evaluation
     current: Session               # evaluation session (e.g. session 5)
     meta: dict = field(default_factory=dict)  # personas, gold summaries, ...
+    qa_targets: list[Target] | None = None    # set for QA benchmarks (e.g. LoCoMo)
 
     def targets(self) -> list[Target]:
-        """Every assistant turn that follows a user turn is a prediction target."""
+        """Return QA targets when provided; otherwise every assistant turn after a user turn."""
+        if self.qa_targets is not None:
+            return list(self.qa_targets)
         out = []
         turns = self.current.turns
         for i, t in enumerate(turns):
