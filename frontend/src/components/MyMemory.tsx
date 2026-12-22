@@ -55,17 +55,27 @@ export function MyMemory({
   }, [refreshKey]);
 
   const chatTitle = useMemo(() => new Map(chats.map((c) => [c.id, c.title])), [chats]);
+  const catMetaMap = useMemo(
+    () => new Map((memory?.categories ?? []).map((c) => [c.name, c])),
+    [memory],
+  );
   const topics = useMemo(() => {
     if (!memory) return [];
     const q = filter.trim().toLowerCase();
     return Object.entries(memory.chains)
       .filter(([, chain]) => chain.length)
-      .map(([name, chain]) => ({ name, chain, latest: chain[chain.length - 1] }))
+      .map(([name, chain]) => ({
+        name,
+        chain,
+        latest: chain[chain.length - 1],
+        meta: catMetaMap.get(name),
+        depth: name.split(" › ").length,
+      }))
       .filter(
         (t) => !q || t.name.toLowerCase().includes(q) || t.chain.some((n) => n.text.toLowerCase().includes(q)),
       )
-      .sort((a, b) => (b.latest.created_at || "").localeCompare(a.latest.created_at || ""));
-  }, [memory, filter]);
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [memory, filter, catMetaMap]);
 
   const unsaved = chats.filter((c) => c.unwritten > 0 && c.write_status !== "writing" && c.write_status !== "queued");
   const saving = chats.some((c) => c.write_status === "writing" || c.write_status === "queued");
@@ -255,6 +265,9 @@ export function MyMemory({
                 <TopicCard
                   key={t.name}
                   name={t.name}
+                  depth={t.depth}
+                  status={t.meta?.status}
+                  mergedInto={t.meta?.merged_into}
                   chain={t.chain}
                   chatTitle={chatTitle}
                   onOpenChat={onOpenChat}
@@ -301,11 +314,17 @@ function Source({
 
 function TopicCard({
   name,
+  depth = 1,
+  status,
+  mergedInto,
   chain,
   chatTitle,
   onOpenChat,
 }: {
   name: string;
+  depth?: number;
+  status?: string;
+  mergedInto?: string | null;
   chain: Node[];
   chatTitle: Map<number, string>;
   onOpenChat: (id: number) => void;
@@ -315,12 +334,22 @@ function TopicCard({
   const older = chain.slice(0, -1).reverse();
 
   return (
-    <section className="rounded-2xl border border-line bg-elevated p-4.5 shadow-[var(--shadow-sm)] transition-colors hover:border-line-strong">
+    <section
+      style={depth > 1 ? { marginLeft: `${(depth - 1) * 20}px` } : undefined}
+      className={cx(
+        "rounded-2xl border border-line bg-elevated p-4.5 shadow-[var(--shadow-sm)] transition-colors hover:border-line-strong",
+        status === "split" && "opacity-80",
+      )}
+    >
       <div className="mb-2 flex flex-wrap items-center gap-x-2.5 gap-y-1">
         <h2 className="text-[15px] font-semibold text-fg">{name}</h2>
         <Badge tone="accent" className="font-mono">
           v{latest.version}
         </Badge>
+        {status === "split" && <Badge tone="neutral">split (history)</Badge>}
+        {status === "merged" && (
+          <Badge tone="neutral">merged{mergedInto ? ` → ${mergedInto}` : ""}</Badge>
+        )}
         <Source node={latest} chatTitle={chatTitle} onOpenChat={onOpenChat} />
       </div>
       <p className="text-[13.5px] leading-relaxed text-fg">{latest.text}</p>

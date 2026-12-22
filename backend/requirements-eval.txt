@@ -1,0 +1,6 @@
+# Optional, for the final evaluation only (Phase 7): BERTScore needs PyTorch (large download).
+# CPU-only PyTorch keeps the download smaller:
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+#   pip install -r requirements-eval.txt
+-r requirements.txt
+bert-score>=0.3.13

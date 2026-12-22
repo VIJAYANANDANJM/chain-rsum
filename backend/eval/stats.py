@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import math
 import random
-from typing import Sequence
+from typing import Mapping, Sequence
 
 
 # ------------------------------------ Student's t CDF (regularized beta)
@@ -118,6 +118,33 @@ def paired_bootstrap_ci(
     lo_idx = int(math.floor((alpha / 2.0) * (n_boot - 1)))
     hi_idx = int(math.ceil((1.0 - alpha / 2.0) * (n_boot - 1)))
     return (means[lo_idx], means[hi_idx])
+
+
+def bootstrap_ci(
+    groups: Mapping[str, Sequence[float]],
+    *,
+    alpha: float = 0.05,
+    n_boot: int = 2_000,
+    seed: int = 42,
+) -> tuple[float, float, float]:
+    """Dialogue-cluster bootstrap (mean, lo, hi) where groups map dialog_id -> scores."""
+    vals = [list(v) for v in groups.values() if v]
+    if not vals:
+        return (0.0, 0.0, 0.0)
+    flat = [x for g in vals for x in g]
+    mean = sum(flat) / len(flat)
+    if len(vals) < 2 or n_boot <= 0:
+        return (mean, mean, mean)
+    rng = random.Random(seed)
+    boot_means: list[float] = []
+    for _ in range(n_boot):
+        picked = rng.choices(vals, k=len(vals))
+        pts = [x for g in picked for x in g]
+        boot_means.append(sum(pts) / len(pts))
+    boot_means.sort()
+    lo_idx = int(math.floor((alpha / 2.0) * (len(boot_means) - 1)))
+    hi_idx = int(math.ceil((1.0 - alpha / 2.0) * (len(boot_means) - 1)))
+    return (mean, boot_means[lo_idx], boot_means[hi_idx])
 
 
 def paired_t_test(

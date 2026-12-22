@@ -6,15 +6,33 @@ lets the demo "Replay" mode survive rate limits. Embeddings are cached per text.
 """
 from __future__ import annotations
 
+import contextvars
 import hashlib
 import json
+from contextlib import contextmanager
 from typing import Iterator
 
 import numpy as np
 
 from ..db import Database
 from . import meter
-from .base import ChatResult, EmbedClient, LLMClient, Message
+from .base import ChatResult, EmbedClient, LLMClient, LLMError, Message
+
+REPLAY_MISS = (
+    "Cached replay is on and this answer is not in the cache yet. "
+    "Turn Cached replay off to call the model."
+)
+_replay_only: contextvars.ContextVar[bool] = contextvars.ContextVar("replay_only", default=False)
+
+
+@contextmanager
+def replay_only(on: bool = True):
+    """Within this block, cache misses raise LLMError instead of calling external APIs."""
+    token = _replay_only.set(on)
+    try:
+        yield
+    finally:
+        _replay_only.reset(token)
 
 
 def _hash(*parts) -> str:
@@ -57,6 +75,8 @@ class CachedLLM:
                 meter.record_chat(r, purpose)
                 return r
 
+        if _replay_only.get():
+            raise LLMError(REPLAY_MISS)
         r = self.inner.chat(messages, temperature=temperature, json_mode=json_mode,
                             max_tokens=max_tokens)
         meter.record_chat(r, purpose)
@@ -90,6 +110,8 @@ class CachedLLM:
                 yield r.text
                 yield r
                 return
+        if _replay_only.get():
+            raise LLMError(REPLAY_MISS)
         if not hasattr(self.inner, "chat_stream"):
             r = self.inner.chat(messages, temperature=temperature, max_tokens=max_tokens)
             items = [r.text, r]
@@ -135,6 +157,8 @@ class CachedEmbedder:
                     found[i] = np.frombuffer(row["vector"], dtype=np.float32)
         missing = [i for i in range(len(texts)) if i not in found]
         if missing:
+            if _replay_only.get():
+                raise LLMError(REPLAY_MISS)
             vecs = self.inner.embed([texts[i] for i in missing])
             for i, v in zip(missing, vecs):
                 v = np.asarray(v, dtype=np.float32)

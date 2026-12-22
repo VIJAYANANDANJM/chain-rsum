@@ -49,14 +49,18 @@ export const ENGINE_LABELS: Record<string, string> = {
   chainrsum: "ChainRsum",
   rsum: "Rsum (paper)",
   context_only: "Context only",
+  bm25: "BM25",
+  flat_rag: "Flat-RAG",
 };
 
 export function engineLabel(spec: string | null | undefined): string {
   if (!spec) return "";
   const [name, variant] = spec.split(":");
   const base = ENGINE_LABELS[name] ?? name;
-  if (variant?.toUpperCase() === "V9-SPEC") return `${base} · spec original (top-1)`;
-  return variant ? `${base} · ${variant}` : base;
+  if (!variant) return base;
+  if (variant.toUpperCase() === "V9-SPEC") return `${base} · spec original (top-1)`;
+  if ((name === "bm25" || name === "flat_rag") && /^\d+$/.test(variant)) return `${base} (k=${variant})`;
+  return `${base} · ${variant}`;
 }
 
 export function cx(...parts: (string | false | null | undefined)[]): string {

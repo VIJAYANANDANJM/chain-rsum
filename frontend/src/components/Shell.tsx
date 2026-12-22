@@ -13,6 +13,7 @@ import { cx, engineLabel, nodeLabel, store } from "../lib/util";
 import { CompareWorkspace } from "./CompareWorkspace";
 import { Composer } from "./Composer";
 import { Conversation, type PendingReply } from "./Conversation";
+import { EvalPage } from "./EvalPage";
 import { ImportLiveModal } from "./ImportLiveModal";
 import { Inspector } from "./Inspector";
 import { ModelPicker } from "./ModelPicker";
@@ -22,8 +23,9 @@ import { Sidebar } from "./Sidebar";
 import { Badge, Button, IconButton, LogoMark, Toasts, type Toast } from "./ui";
 
 const LAB_ENGINES = [
-  "compare", "chainrsum", "rsum", "chainrsum:V9-SPEC", "chainrsum:V1", "chainrsum:V2", "chainrsum:V4",
-  "chainrsum:V6", "chainrsum:V7", "chainrsum:V8", "chainrsum:V10", "chainrsum:V11",
+  "compare", "chainrsum", "rsum", "bm25:5", "flat_rag", "flat_rag:3", "context_only",
+  "chainrsum:V9-SPEC", "chainrsum:V9-FLAT", "chainrsum:V1", "chainrsum:V2", "chainrsum:V4",
+  "chainrsum:V6", "chainrsum:V7", "chainrsum:V8", "chainrsum:V10", "chainrsum:V10-EXACT", "chainrsum:V11",
 ];
 const EMPTY_PENDING: PendingReply = { text: "", trace: [] };
 
@@ -70,8 +72,10 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
   const [inspectorWidth, setInspectorWidth] = useState<number>(() => store.get("inspectorWidth", 400));
   const [showInspector, setShowInspector] = useState(true);
   const [mobileMenu, setMobileMenu] = useState(false);
-  const [view, setView] = useState<"chat" | "memory">("chat");
+  const [view, setView] = useState<"chat" | "memory" | "eval">("chat");
+  const [replay, setReplay] = useState<boolean>(() => store.get("replay", false));
   const [memoryKey, setMemoryKey] = useState(0);
+  const [writeKey, setWriteKey] = useState(0);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -83,6 +87,7 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
   useEffect(() => store.set("labPreset", layoutPreset), [layoutPreset]);
   useEffect(() => store.set("sidebarCollapsed", sidebarCollapsed), [sidebarCollapsed]);
   useEffect(() => store.set("inspectorWidth", inspectorWidth), [inspectorWidth]);
+  useEffect(() => store.set("replay", replay), [replay]);
   useEffect(() => {
     if (choice) store.set("model", choice);
   }, [choice]);
@@ -158,6 +163,7 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
         const nodes = c.last_write?.nodes ?? [];
         if (nodes.length) toast(`Memory updated: ${nodes.map(nodeLabel).join(", ")}`, "ok");
         setMemoryKey((k) => k + 1);
+        setWriteKey((k) => k + 1);
       } else if ((prev === "queued" || prev === "writing") && c.write_status === "error") {
         toast(
           c.last_write?.daily
@@ -350,7 +356,10 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
     const ctrl = new AbortController();
     abortRef.current = ctrl;
     const body: Record<string, unknown> = { content: text, ...(choice ?? {}) };
-    if (mode === "lab") body.engine = engine;
+    if (mode === "lab") {
+      body.engine = engine;
+      body.replay = replay;
+    }
 
     const onEvent = (ev: StreamEvent) => {
       const d = ev.data as SendEventData;
@@ -413,6 +422,7 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
       }
       setPending(null);
       setBusy(false);
+      setWriteKey((k) => k + 1);
       loadChats().catch(() => {});
     }
   }
@@ -422,7 +432,7 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
     setEnding(true);
     let result: WriteResult = {};
     try {
-      await stream(`/chats/${activeId}/end`, {}, (ev) => {
+      await stream(`/chats/${activeId}/end`, { replay: mode === "lab" && replay }, (ev) => {
         if (ev.event === "write_done") result = ev.data as WriteResult;
       });
       if (result.status === "done") {
@@ -439,6 +449,7 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
       toast(e instanceof ApiError ? e.message : "Memory write failed", "danger");
     } finally {
       setEnding(false);
+      setWriteKey((k) => k + 1);
       loadChats().catch(() => {});
       loadMemory().catch(() => {});
     }
@@ -458,8 +469,9 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
 
   async function loadPreset(presetId: string) {
     setPresetStatus("Creating sandbox…");
+    setView("chat");
     try {
-      await stream(`/lab/presets/${presetId}/load`, { ...(choice ?? {}) }, (ev) => {
+      await stream(`/lab/presets/${presetId}/load`, { replay, ...(choice ?? {}) }, (ev) => {
         const d = ev.data as unknown as PresetEventData;
         if (ev.event === "session_loaded") {
           setPresetStatus(`Writing memory for ${String(d.title).split("· ")[1] ?? d.title}…`);
@@ -475,7 +487,9 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
           setSelectedGraphNode(null);
           setEngine("compare");
           setLabView("chat");
-          toast("Demo loaded: 2 sessions written to Rsum and ChainRsum. Try the suggested questions.", "ok");
+          setWriteKey((k) => k + 1);
+          loadMemory().catch(() => {});
+          toast("Demo loaded: sessions written to Rsum and ChainRsum. Try the suggested questions.", "ok");
         }
       });
     } catch (e) {
@@ -514,6 +528,7 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
             setSelectedGraphNode(null);
             setEngine("compare");
             setShowImportLive(false);
+            setWriteKey((k) => k + 1);
             toast(
               `Imported ${d.imported_chats} Live chat${d.imported_chats === 1 ? "" : "s"} to Lab sandbox (Live was not altered).`,
               "ok",
@@ -552,7 +567,8 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
   // ------------------------------------------------------------------ view
   const activeChat = chats.find((c) => c.id === activeId) ?? null;
   const showMemory = mode === "live" && view === "memory";
-  const showCompareFull = mode === "lab" && (labView === "compare" || labView === "cinema");
+  const showEval = mode === "lab" && view === "eval";
+  const showCompareFull = mode === "lab" && !showEval && (labView === "compare" || labView === "cinema");
   const profileName = profiles.find((p) => p.id === profileId)?.name;
 
   const activeReply = activeQuery?.chainMsg ?? inspectorMsg;
@@ -567,18 +583,32 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
     <>
       <ModelPicker catalogue={catalogue} value={choice} onChange={setChoice} />
       {mode === "lab" && (
-        <select
-          value={engine}
-          onChange={(e) => setEngine(e.target.value)}
-          aria-label="Engine"
-          className="h-8 rounded-lg border border-transparent bg-transparent px-2 text-[12.5px] font-medium text-muted transition-colors hover:border-line hover:bg-panel-2/75 hover:text-fg cursor-pointer"
-        >
-          {LAB_ENGINES.map((e) => (
-            <option key={e} value={e}>
-              {e === "compare" ? "Compare: Rsum vs ChainRsum" : engineLabel(e)}
-            </option>
-          ))}
-        </select>
+        <>
+          <select
+            value={engine}
+            onChange={(e) => setEngine(e.target.value)}
+            aria-label="Engine"
+            className="h-8 rounded-lg border border-transparent bg-transparent px-2 text-[12.5px] font-medium text-muted transition-colors hover:border-line hover:bg-panel-2/75 hover:text-fg cursor-pointer"
+          >
+            {LAB_ENGINES.map((e) => (
+              <option key={e} value={e}>
+                {e === "compare" ? "Compare: Rsum vs ChainRsum" : engineLabel(e)}
+              </option>
+            ))}
+          </select>
+          <label
+            title="Answer only from the SQLite response cache (no live LLM quota spent)"
+            className="flex items-center gap-1.5 rounded-lg px-2 py-1 text-[12px] text-muted hover:bg-panel-2/60 hover:text-fg cursor-pointer select-none"
+          >
+            <input
+              type="checkbox"
+              checked={replay}
+              onChange={(e) => setReplay(e.target.checked)}
+              className="accent-[var(--accent)]"
+            />
+            <span>Cached replay</span>
+          </label>
+        </>
       )}
     </>
   );
@@ -684,6 +714,11 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
         onLoadPreset={loadPreset}
         presetStatus={presetStatus}
         onOpenImportLive={() => setShowImportLive(true)}
+        evalActive={showEval}
+        onOpenEval={() => {
+          setLabView("chat");
+          setView("eval");
+        }}
         memoryActive={view === "memory"}
         onOpenMemory={() => setView("memory")}
         mobileOpen={mobileMenu}
@@ -712,9 +747,11 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
             <h2 className="truncate text-[13.5px] font-semibold tracking-[-0.01em] text-fg">
               {showMemory
                 ? "My memory"
-                : showCompareFull
-                  ? "Compare Trees"
-                  : activeChat?.title ?? (mode === "live" ? "New chat" : "Lab workspace")}
+                : showEval
+                  ? "Evaluation Suite"
+                  : showCompareFull
+                    ? "Compare Trees"
+                    : activeChat?.title ?? (mode === "live" ? "New chat" : "Lab workspace")}
             </h2>
             {mode === "lab" && profileName && (
               <Badge tone="accent" className="hidden sm:inline-flex">
@@ -736,7 +773,7 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
             </Button>
           )}
 
-          {mode === "lab" && !showCompareFull && (
+          {mode === "lab" && !showCompareFull && !showEval && (
             <>
               {/* Layout Presets: CHAT | BALANCED | TREES (Part 2) */}
               <div
@@ -833,6 +870,8 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
               onTestInLab={() => setShowImportLive(true)}
               toast={toast}
             />
+          ) : showEval ? (
+            <EvalPage choice={choice} onBack={() => setView("chat")} toast={toast} />
           ) : showCompareFull ? (
             <CompareWorkspace
               cinema={labView === "cinema"}
@@ -882,7 +921,7 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
           )}
         </div>
 
-        {!showMemory && !showCompareFull && (
+        {!showMemory && !showEval && !showCompareFull && (
           <Composer
             onSend={send}
             onStop={() => abortRef.current?.abort()}
@@ -898,7 +937,7 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
         )}
       </main>
 
-      {mode === "lab" && !showCompareFull && showInspector && (
+      {mode === "lab" && !showCompareFull && !showEval && showInspector && (
         <Inspector
           width={inspectorWidth}
           onResizeWidth={setInspectorWidth}
@@ -938,6 +977,8 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
           title={traceTitle}
           selectedNode={selectedGraphNode}
           onSelectNode={setSelectedGraphNode}
+          profileId={profileId}
+          writeRefreshKey={writeKey}
         />
       )}
 

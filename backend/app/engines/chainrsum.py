@@ -49,8 +49,12 @@ class ChainRsumEngine(MemoryEngine):
         res = search(query, self.store, self.llm, self.embedder, self.cfg, trace,
                      db=self.log_db, run_id=self.run_id)
         if self.cfg.dedupe:
-            items, removed = dedupe(res.nodes)
-            trace.emit("dedupe", removed_sentences=removed,
+            items, removed = dedupe(
+                res.nodes,
+                embedder=self.embedder if self.cfg.semantic_dedupe_sim > 0 else None,
+                sim_threshold=self.cfg.semantic_dedupe_sim,
+            )
+            trace.emit("dedupe", removed_sentences=removed, semantic_dedupe_sim=self.cfg.semantic_dedupe_sim,
                        dropped=[n.node_id for n in res.nodes if n.node_id not in {x.node_id for x, _ in items}])
         else:
             items = [(n, n.text) for n in res.nodes]

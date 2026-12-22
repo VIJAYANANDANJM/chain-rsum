@@ -416,10 +416,125 @@ def test_long_life_changes_preset_registered_and_loadable(client):
     c, _, _ = client
     presets = c.get("/api/lab/presets").json()
     ids = {p["id"]: p for p in presets}
-    assert "health_work" in ids and "long_life_changes" in ids
+    assert "health_work" in ids and "long_life_changes" in ids and "job_history" in ids
     assert ids["long_life_changes"]["sessions"] == 6
     assert len(ids["long_life_changes"]["questions"]) == 5
     evs = events(c.post("/api/lab/presets/long_life_changes/load", json={}))
     kinds = [e for e, _ in evs]
     assert kinds.count("session_loaded") == 6 and kinds.count("write_done") == 6
     assert evs[-1][0] == "preset_ready"
+
+
+def test_preset_keeps_irregular_transcripts(client, monkeypatch):
+    """Real dialogues (CareCall) open with the assistant and can have several assistant
+    turns in a row; every scripted turn must reach the memory write, in order."""
+    from app import presets
+
+    lines = [
+        (ASSISTANT, "Hello, this is the care call."),
+        (ASSISTANT, "How are you today?"),
+        (USER, "I have diabetes."),
+        (ASSISTANT, "I see."),
+        (ASSISTANT, "Do you take medicine?"),
+        (USER, "Every morning."),
+        (ASSISTANT, "Good. Take care."),
+    ]
+    monkeypatch.setitem(
+        presets.PRESETS,
+        "irregular",
+        {
+            "id": "irregular",
+            "title": "Irregular",
+            "description": "",
+            "sessions": [Session([Turn(sp, tx) for sp, tx in lines], session_id=1)],
+            "questions": [],
+        },
+    )
+    c, app, _ = client
+    evs = events(c.post("/api/lab/presets/irregular/load", json={}))
+    chat_id = next(d for e, d in evs if e == "session_loaded")["chat_id"]
+    turns, _ = app.state.chats._turns(chat_id, "chainrsum")
+    assert [(t.speaker, t.text) for t in turns] == lines
+
+
+def test_write_logs_and_stats(client):
+    c, _, _ = client
+    prof = c.post("/api/lab/profiles", json={"name": "S"}).json()
+    chat = c.post("/api/chats", json={"mode": "lab", "profile_id": prof["id"]}).json()
+    send(c, chat["id"], "I work as an analyst at a bank.", engine="compare")
+    c.post(f"/api/chats/{chat['id']}/end")
+    logs = c.get(f"/api/write-logs?profile_id={prof['id']}").json()
+    assert {l["engine"] for l in logs} == {"rsum", "chainrsum"}
+    cr = next(l for l in logs if l["engine"] == "chainrsum")
+    assert cr["status"] == "done" and cr["chat_title"].startswith("I work")
+    assert {"facts_extracted", "category_assigned", "node_created"} <= {e["type"] for e in cr["events"]}
+    rs = next(l for l in logs if l["engine"] == "rsum")
+    assert any(e["type"] == "memory_updated" for e in rs["events"])
+
+    st = c.get(f"/api/stats?profile_id={prof['id']}").json()
+    by = {e["engine"]: e for e in st["engines"]}
+    assert by["rsum"]["replies"] == 1 and by["chainrsum"]["replies"] == 1
+    assert by["chainrsum"]["avg_llm_calls"] == 1 and by["rsum"]["avg_llm_calls"] == 1
+    assert by["chainrsum"]["avg_memory_tokens"] == 0
+
+    c.delete(f"/api/memory?profile_id={prof['id']}")
+    assert c.get(f"/api/write-logs?profile_id={prof['id']}").json() == []
+
+
+def test_cached_replay(tmp_path):
+    s = Settings(
+        _env_file=None, data_dir=tmp_path, llm_provider="fake", llm_model="fake-1",
+        groq_api_key="", google_api_key="",
+    )
+    db = Database(tmp_path / "app.db")
+    reg = FakeRegistry(s, db, SmartFake())
+    reg.llm = CachedLLM(reg.llm.inner, db)
+    app = create_app(
+        settings=s, db=db, registry=reg, embedder_factory=KeywordEmbed,
+        inline_writes=True, sweep=False,
+    )
+    c = TestClient(app)
+    signup(c)
+    prof = c.post("/api/lab/profiles", json={"name": "R"}).json()
+    a = c.post("/api/chats", json={"mode": "lab", "profile_id": prof["id"]}).json()
+    first = send(c, a["id"], "Hello there", engine="rsum")
+    assert next(d for e, d in first if e == "reply")["message"]["usage"]["cached_calls"] == 0
+    b = c.post("/api/chats", json={"mode": "lab", "profile_id": prof["id"]}).json()
+    again = send(c, b["id"], "Hello there", engine="rsum", replay=True)
+    msg = next(d for e, d in again if e == "reply")["message"]
+    assert msg["usage"]["cached_calls"] == msg["usage"]["total_calls"] == 1
+    miss = send(c, b["id"], "Something never asked before", engine="rsum", replay=True)
+    err = next(d for e, d in miss if e == "error")
+    assert "Cached replay" in err["message"] and err["daily"] is False
+
+
+def test_eval_api_estimate_start_progress_results(client):
+    import time as _t
+
+    c, _, _ = client
+    opts = c.get("/api/eval/options").json()
+    assert {d["id"] for d in opts["datasets"]} == {"probes", "locomo", "msc", "carecall"}
+    assert any(e["id"] == "chainrsum:V9-SPEC" for e in opts["engines"])
+    params = {"dataset": "probes", "engines": ["rsum", "bm25"], "n": 1, "max_items": 2}
+    est = c.post("/api/eval/estimate", json=params).json()
+    assert est["items"] == 2 and est["calls"] > 0
+    assert c.post("/api/eval/estimate", json={**params, "engines": ["nope"]}).status_code == 400
+
+    rid = c.post("/api/eval/runs", json=params).json()["run_id"]
+    deadline = _t.time() + 60
+    run_data = {}
+    while _t.time() < deadline:
+        run_data = c.get(f"/api/eval/runs/{rid}").json()
+        if run_data["status"] in ("done", "error", "quota", "stopped"):
+            break
+        _t.sleep(0.1)
+    assert run_data["status"] == "done", run_data
+    assert run_data["summary"]["task"] == "qa"
+    assert set(run_data["summary"]["engines"]) == {"rsum", "bm25"}
+    assert run_data["progress"]["done"] == run_data["progress"]["total"] == 4
+    assert any(r["run_id"] == rid for r in c.get("/api/eval/runs").json())
+    csv_resp = c.get(f"/api/eval/runs/{rid}/predictions.csv")
+    assert csv_resp.status_code == 200
+    assert csv_resp.text.startswith("engine,") and "attachment" in csv_resp.headers["content-disposition"]
+    assert c.get("/api/eval/runs/..%2Fsecret").status_code in (400, 404)
+    assert c.get("/api/eval/runs/does-not-exist").status_code == 404

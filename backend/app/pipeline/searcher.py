@@ -45,13 +45,18 @@ def _frontier(store: MemoryStore, nodes: list[Node], direction: str) -> list[Nod
 def search(query: str, store: MemoryStore, llm, embedder, cfg: ChainRsumConfig,
            trace: Trace, db=None, run_id: str | None = None) -> SearchResult:
     chains = store.chains()
-    cats = [c for c in store.categories() if chains.get(c.name)]
+    # Only active (leaf) categories are selectable; split parents remain reachable as
+    # history through the tree-aware neighbours used by expansion (D4).
+    cats = [c for c in store.categories(active_only=True) if chains.get(c.name)]
+    active = {c.name for c in cats}
 
     # ---- non-reflective ablation modes ------------------------------------
     if cfg.mode in ("latest_all", "all_nodes"):
         role = "newest" if cfg.mode == "latest_all" else "all"
-        nodes = [ch[-1] for ch in chains.values() if ch] if cfg.mode == "latest_all" else \
-            [n for ch in chains.values() for n in ch]
+        if cfg.mode == "latest_all":  # newest version of every active (leaf) chain
+            nodes = [ch[-1] for name, ch in chains.items() if ch and name in active]
+        else:                         # every version of every chain, split history included
+            nodes = [n for ch in chains.values() for n in ch]
         trace.emit("categories_selected", categories=list(chains), available=list(chains),
                    mode=cfg.mode, parse_ok=True)
         trace.emit("stop_reason", reason=cfg.mode)
@@ -67,6 +72,23 @@ def search(query: str, store: MemoryStore, llm, embedder, cfg: ChainRsumConfig,
     selected, res = select_categories(llm, db, query, cats, run_id, store.profile)
     trace.emit("categories_selected", categories=selected, available=[c.name for c in cats],
                parse_ok=res.ok)
+    cached_q = None
+    if not selected and 0.0 < cfg.sel_fallback_sim <= 1.0:
+        store.check_embed_model(getattr(embedder, "model", ""))
+        cached_q = embedder.embed([query])[0]
+        scored_cats: list[tuple[float, str]] = []
+        for c in cats:
+            vecs = [v for v in (c.embedding, chains[c.name][-1].embedding) if v is not None]
+            best = max((cosine(cached_q, v) for v in vecs), default=0.0)
+            if best >= cfg.sel_fallback_sim:
+                scored_cats.append((best, c.name))
+        if scored_cats:
+            scored_cats.sort(key=lambda x: (-x[0], x[1]))
+            picked = scored_cats[: max(1, cfg.sel_fallback_k)]
+            selected = [name for _, name in picked]
+            trace.emit("sel_rescue", categories=selected,
+                       scores={name: round(sc, 4) for sc, name in picked},
+                       threshold=cfg.sel_fallback_sim)
     if not selected:
         trace.emit("stop_reason", reason="no_categories")
         return SearchResult([], "no_categories")
@@ -79,7 +101,7 @@ def search(query: str, store: MemoryStore, llm, embedder, cfg: ChainRsumConfig,
     # ---- R2 + R4: starting context per selected chain (D2) -----------------
     # top-k versions by cosine similarity ∪ the newest version (current state).
     store.check_embed_model(getattr(embedder, "model", ""))
-    q = embedder.embed([query])[0]
+    q = cached_q if cached_q is not None else embedder.embed([query])[0]
     m_ret: list[Node] = []
     roles: dict[str, str] = {}
     for c in selected:

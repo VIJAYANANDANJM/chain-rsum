@@ -7,6 +7,8 @@ from pathlib import Path
 from app.config import get_settings
 from app.dialogue import ASSISTANT, Session, Turn
 
+NOT_MENTIONED = "Not mentioned in the conversation."
+
 
 @dataclass
 class Target:

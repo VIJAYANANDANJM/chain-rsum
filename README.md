@@ -9,7 +9,7 @@ The app has two modes:
 - **Live**: ChainRsum as a real assistant. Your chats are in the sidebar; what matters is remembered across chats (memory is saved automatically when you switch chats or after 30 minutes idle).
 - **Lab**: research view. Compare Rsum and ChainRsum side by side, load the Health/Work demo or the 6-session stress test, end sessions explicitly and inspect the retrieval trace and the versioned chains. Lab uses separate sandbox memory.
 
-> Status: **Phase 4b** (backend API + core web UI). Remaining: full UI + Docker (4c), evaluation harness (5), demo polish (6), experiments (7). See `CLAUDE.md` for the current state.
+> Status: **Review 2 Complete** (D4 dynamic hierarchical categories + full Lab UI & Evaluation suite + BM25 & Flat-RAG baselines + semantic dedupe/shared-links/P_sel safety net). Docker packaging is intentionally deferred. See `CLAUDE.md` for architecture notes.
 
 ## Requirements
 - Python 3.11+ (Docker image uses 3.11)
@@ -39,7 +39,8 @@ Then follow **Run the web app** below.
 |---|---|---|
 | MSC | http://parl.ai/downloads/msc/msc_v0.1.tar.gz (extract) | `data/raw/msc/` |
 | CareCall (English) | https://raw.githubusercontent.com/naver-ai/carecall-memory/master/data/carecall-memory_en_auto_translated.json | `data/raw/carecall/` |
-| LoCoMo *(loader planned for Phase 5; not yet implemented)* | https://raw.githubusercontent.com/snap-research/locomo/main/data/locomo10.json | `data/raw/locomo/` |
+| LoCoMo | https://raw.githubusercontent.com/snap-research/locomo/main/data/locomo10.json | `data/raw/locomo/` |
+| Changing-Facts Probes *(bundled)* | 40 multi-session conversations / 160 QA targets | `backend/eval/probes/changing_facts_v1.json` |
 
 ## Run the web app
 
@@ -103,23 +104,16 @@ Ready when you see `Local: http://localhost:5173/`. The first start can take abo
      local `llm_cache`/`embed_cache` rows are kept for quota efficiency and reproducibility — delete
      `data/chainrsum.db` to clear caches too).
 3. **Lab mode** (toggle at the top of the sidebar):
-   - Click **Demo: Health / Work (changing facts)** or **Demo: 6-Session Stress Test (history & cross-topic)**. The
-     6-session preset tests deep-chain `P_nbr` history recovery, multi-change diet updates, cross-category
-     `shared_with` links, and Rsum overwrite pressure.
-   - Click the suggested questions. **Compare** shows Rsum and ChainRsum side by side.
-   - The **Retrieval trace** and **Chains** tabs on the right show how ChainRsum searched its memory.
-   - **End session** writes the current chat to memory; **Next session** starts a new one.
+   - Load presets: **Health / Work**, **6-Session Stress Test**, **Job history**, or **Care calls** (when CareCall is downloaded), or import your own Live chats into a sandbox profile.
+   - Click the suggested questions. **Compare** shows Rsum and ChainRsum side by side across **Tree**, **Rsum**, **Trace**, **Writes**, and **Stats** inspector tabs, or in full-width **Compare Trees**.
+   - Toggle **Cached replay** to answer strictly from the local SQLite cache without spending quota (can be warmed with `python -m scripts.warm_demo`).
+   - Open **Evaluation suite** in the sidebar to estimate costs, run benchmarks (`msc`, `carecall`, `locomo`, `probes`), track progress, view paired statistical reports, and export CSVs.
+   - **End session** writes the current chat to memory (splitting crowded categories into D4 subtopics automatically); **Next session** starts a new one.
 
-> **Update (D2 + D3 + Phase A fixes implemented):** `docs/design/2026-12-02_retrieval-and-hierarchy-update.md`
-> fixes D2 (**top-2 similar ∪ newest**) and D3 (`P_m.txt` step-5 grounding line *"do not add details"*) are
-> implemented in code, along with Phase A hardening: safe write-cursor handling on failed `P_cat`/`P_m`,
-> orphan-category prevention, embedding-model mismatch checks, numeric cross-category `dedupe()`,
-> normalized `shared_with` linking (+ multi-category guidance in `P_cat.txt`), `K`-cap retry-once enforcement,
-> the 6-session stress preset, eval runner chunking/trace summaries/hyperparameter overrides, and an expanded
-> 76-pair `calibrate_gamma.py` script (`--quick` for the original 24 pairs, `--save-json` for saved logs).
-> The older single-anchor behavior stays available as `chainrsum:V9-SPEC`. Dynamic hierarchical categories (D4)
-> remain planned for Phase 4d. Live API verification (warming the cache for both presets and running the expanded
-> γ calibration) is still pending.
+> **Review 1 + Review 2 Implemented:**
+> - **Dynamic Hierarchical Categories (D4):** `P_split` subtopic splitting when chains fill up + sibling merging + multi-level interactive tree UI (`V9-FLAT` keeps flat categories for ablation).
+> - **Evaluation & Baselines:** `BM25Engine` (`bm25:k`), `FlatRAGEngine` dense baseline (`flat_rag:k`), 40-conv / 160-Q `probes` suite, `locomo` loader, `Recall@K`, `MRR`, `NDCG@K`, `Factual P/R/F1`, `Hallucination Rate`, `Knowledge Update Accuracy`, paired *t*-tests & bootstrap CIs, `eval/cost.py`, `eval/judge.py`, and the Web **Evaluation suite**.
+> - **Semantic Retrieval Improvements:** Embedding-based semantic deduplication (`semantic_dedupe_sim=0.88`, `V10-EXACT` disables semantic pass), semantic cross-category `shared_with` linking (`shared_link_sim=0.78`, bidirectional cross-session traversal), and `P_sel` cosine safety net (`sel_fallback_sim=0.72`) when LLM category selection falsely returns `[]`.
 
 ### Stopping and resetting
 - Stop either server with **Ctrl + C** in its terminal.
@@ -140,14 +134,17 @@ Ready when you see `Local: http://localhost:5173/`. The first start can take abo
 cd backend
 python -m scripts.demo_scenario --engines rsum,chainrsum --style chat   # spec §7 example (A/B/C)
 python -m scripts.write_demo                                            # write path trace + chains
-python -m eval.runner --dataset msc --n 10 --engines rsum,chainrsum     # benchmark (Phase 7)
+python -m eval.runner --dataset probes --n 5 --engines rsum,bm25:5,flat_rag,chainrsum --estimate  # dry-run cost estimate
+python -m eval.runner --dataset msc --n 10 --engines rsum,flat_rag,chainrsum                  # benchmark run
+python -m eval.judge --run-id <run_id> --mode pairwise --a chainrsum --b rsum                 # LLM judge
+python -m scripts.warm_demo                                                                   # warm Cached replay
 ```
 Runs are saved in `data/runs/<run_id>/` and resume automatically when re-run with the same `--run-id`.
 
 Optional offline embeddings: `pip install -r backend/requirements-local.txt` and set `EMBED_PROVIDER=local`.
 
-## Setup: Docker route (for sharing)
-Coming in Phase 4c: `cp .env.example .env`, add your key, `docker compose up --build`, open http://localhost:3000.
+## Setup: Docker route
+Docker packaging is intentionally deferred for now (use the plain Python + Node setup above for local runs).
 
 ## Project layout
 ```

@@ -344,3 +344,56 @@ def knowledge_update_accuracy(updates: Sequence[Mapping]) -> dict:
         "accuracy": 100.0 * correct / total,
         "by_type": by_type,
     }
+
+
+# ----------------------------------------------------------------- QA metrics
+_ABSTAIN = re.compile(
+    r"\b(not (been )?mentioned|didn'?t mention|did not mention|haven'?t (told|mentioned|shared|said)|"
+    r"have not (told|mentioned|shared)|never (told|mentioned|said)|no (information|record|details?|mention)|"
+    r"(don'?t|do not) (know|have ((that|this|any|the) )?(information|details?))|not sure|i'?m not aware|"
+    r"can'?t (find|recall|see)|cannot (find|recall|see)|isn'?t (in|something) (my|our))\b",
+    re.IGNORECASE,
+)
+
+
+def exact_match(pred: str, gold: str) -> float:
+    return float(normalize(pred) == normalize(gold))
+
+
+def contains_answer(pred: str, gold: str) -> float:
+    """1.0 if every normalised gold token appears in the prediction (lenient for long replies)."""
+    g = normalize(gold)
+    return float(bool(g) and set(g) <= set(normalize(pred)))
+
+
+def abstains(pred: str) -> float:
+    """1.0 if the reply states the information was not given (target for unanswerable queries)."""
+    return float(bool(_ABSTAIN.search(pred or "")))
+
+
+def score_qa_item(pred: str, gold: str, unanswerable: bool = False) -> dict:
+    """Score one QA prediction. For unanswerable questions, abstention counts as correct."""
+    if unanswerable:
+        a = abstains(pred)
+        return {"em": a, "f1": a, "contains": a, "abstained": a}
+    return {
+        "em": exact_match(pred, gold),
+        "f1": f1(pred, gold),
+        "contains": contains_answer(pred, gold),
+        "abstained": abstains(pred),
+    }
+
+
+def bertscore_f1(
+    preds: Sequence[str],
+    refs: Sequence[str],
+    model_type: str = "distilbert-base-uncased",
+    batch_size: int = 32,
+) -> list[float]:
+    """Semantic similarity (x100) per pair. Optional: requires `pip install -r backend/requirements-eval.txt`."""
+    try:
+        from bert_score import score as _bs
+    except ImportError as e:  # pragma: no cover - optional dependency
+        raise ImportError("BERTScore is optional: pip install -r backend/requirements-eval.txt") from e
+    _, _, f = _bs(list(preds), list(refs), model_type=model_type, batch_size=batch_size, verbose=False)
+    return [100.0 * float(x) for x in f]

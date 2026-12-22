@@ -17,6 +17,7 @@ from .api.routes import router
 from .config import Settings, get_settings
 from .db import Database, get_db
 from .services.chats import ChatService
+from .services.evals import EvalService
 from .services.models import ModelRegistry
 
 log = logging.getLogger("chainrsum")
@@ -55,6 +56,7 @@ def create_app(settings: Settings | None = None, db: Database | None = None,
 
     app = FastAPI(title="ChainRsum", version="0.4.0", lifespan=lifespan)
     app.state.settings, app.state.db, app.state.registry, app.state.chats = settings, db, registry, chats
+    app.state.evals = EvalService(settings, registry, lambda: chats.embedder)
     app.include_router(router)
     return app
 

@@ -8,12 +8,13 @@ Categories without new facts get no new node. Nothing is ever overwritten.
 from __future__ import annotations
 
 from ..dialogue import Session, Turn
-from ..llm.base import LLMError
+from ..llm.base import LLMError, cosine
 from ..memory.models import Category, Node
 from ..memory.store import MemoryStore
 from ..trace import Trace
 from .categorizer import Fact, assign_categories, extract_facts
 from .config import ChainRsumConfig
+from .hierarchy import maybe_merge, maybe_split
 from .updater import EMPTY, _norm, compute_delta, enforce_k_cap, sentences, update_category
 
 
@@ -37,6 +38,27 @@ def shared_categories(facts: list[Fact]) -> dict[str, set[str]]:
     return links
 
 
+def semantic_shared_links(drafts: list[tuple[str, str, str, bool]], vecs,
+                          existing_chains: dict[str, list[Node]], threshold: float) -> dict[str, set[str]]:
+    """Link each drafted node to other active categories whose latest node vector
+    is semantically close (cosine >= threshold), with zero extra embed/LLM calls."""
+    if not drafts or threshold <= 0.0 or threshold > 1.0:
+        return {}
+    targets: list[tuple[str, object]] = [
+        (cat, ch[-1].embedding)
+        for cat, ch in existing_chains.items()
+        if ch and ch[-1].embedding is not None
+    ]
+    for (cat, _, _, _), vec in zip(drafts, vecs):
+        targets.append((cat, vec))
+    links: dict[str, set[str]] = {}
+    for (cat_a, _, _, _), vec_a in zip(drafts, vecs):
+        for cat_b, vec_b in targets:
+            if cat_b != cat_a and cosine(vec_a, vec_b) >= threshold:
+                links.setdefault(cat_a, set()).add(cat_b)
+    return links
+
+
 def write_session(session: Session, store: MemoryStore, llm, embedder,
                   cfg: ChainRsumConfig | None = None, trace: Trace | None = None) -> list[Node]:
     """Run W1-W8 for one finished session. Writes for the same profile are serialised."""
@@ -52,7 +74,7 @@ def _write_session(session: Session, store: MemoryStore, llm, embedder,
     session = preprocess(session)
     trace.emit("session_received", session_id=session.session_id, turns=len(session.turns))
 
-    res = extract_facts(llm, session, store.categories())
+    res = extract_facts(llm, session, store.categories(active_only=True))
     trace.emit("facts_extracted", session_id=session.session_id, parse_ok=res.ok,
                attempts=res.attempts,
                facts=[{"category": f.proposed, "speaker": f.speaker, "fact": f.fact} for f in res.value])
@@ -98,6 +120,10 @@ def _write_session(session: Session, store: MemoryStore, llm, embedder,
     # W7/W8: embed all new versions in one call first; persist new categories only
     # when their node actually succeeds so failures never leave orphan empty chains.
     vecs = embedder.embed([d[1] for d in drafts]) if drafts else []
+    active_names = {c.name for c in store.categories(active_only=True)}
+    active_chains = {k: v for k, v in store.chains().items() if k in active_names}
+    for cat, targets in semantic_shared_links(drafts, vecs, active_chains, cfg.shared_link_sim).items():
+        links.setdefault(cat, set()).update(targets)
     new_cats_by_name = {c.name: c for c in pending_cats}
     nodes = []
     for (cat, text, delta, k_retried), vec in zip(drafts, vecs):
@@ -113,5 +139,14 @@ def _write_session(session: Session, store: MemoryStore, llm, embedder,
                    session_id=session.session_id, text=text, delta=delta,
                    shared_with=node.shared_with, sentence_count=sent_n,
                    k_retried=k_retried, over_k_cap=sent_n > cfg.K)
+    # D4: grow the category tree where a chain got full; then tidy tiny similar siblings.
+    if cfg.hierarchy:
+        for n in list(nodes):
+            nodes += maybe_split(store, n.category, llm, embedder, cfg, session.session_id, trace)
+        parents = {c.parent for n in nodes if (c := store.category(n.category)) and c.parent}
+        for p in sorted(parents):
+            merged = maybe_merge(store, p, llm, embedder, cfg, session.session_id, trace)
+            if merged:
+                nodes.append(merged)
     trace.emit("write_done", session_id=session.session_id, nodes=[n.node_id for n in nodes])
     return nodes

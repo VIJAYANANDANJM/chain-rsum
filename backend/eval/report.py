@@ -15,11 +15,16 @@ Builds both structured JSON (`summary.json`) and a readable Markdown report
 from __future__ import annotations
 
 from collections import Counter, defaultdict
+import csv
+import io
+import json
+from pathlib import Path
 from typing import Mapping, Sequence
 
 from .annotations import DATASET_CAPABILITIES, AnnotationBundle
 from .metrics import (
     DEFAULT_KS,
+    bertscore_f1,
     bleu,
     f1,
     factual_scores,
@@ -29,6 +34,7 @@ from .metrics import (
     recall_at_k,
     reciprocal_rank,
     score_pairs,
+    score_qa_item,
     score_retrieval,
 )
 from .stats import paired_t_test
@@ -71,6 +77,8 @@ def _per_sample_metric_maps(
     *,
     annotations: AnnotationBundle | None,
     ks: Sequence[int],
+    dataset: str = "unknown",
+    compute_bertscore: bool = False,
 ) -> tuple[dict[str, dict[str, dict]], dict[str, dict]]:
     """Compute per-engine aggregated metrics AND aligned per-sample maps for stats."""
     ret_map = annotations.retrieval_map() if annotations else {}
@@ -87,6 +95,7 @@ def _per_sample_metric_maps(
         err_rows = [r for r in rs if "error" in r]
         sm: dict[str, dict] = {
             "f1": {}, "bleu1": {}, "bleu2": {},
+            "qa_contains": {}, "qa_em": {}, "bertscore_f1": {},
             "memory_tokens": {}, "llm_calls": {}, "prompt_tokens": {},
             "mrr": {}, "hallucination_rate": {},
             "factual_precision": {}, "factual_recall": {}, "factual_f1": {},
@@ -101,6 +110,56 @@ def _per_sample_metric_maps(
             [r.get("prediction") for r in ok_rows],
             [r.get("reference") for r in ok_rows],
         )
+        qa_rows = [
+            r for r in ok_rows
+            if r.get("reference") is not None
+            and ("qa_category" in r or "unanswerable" in r or dataset in ("probes", "locomo"))
+        ]
+        qa_agg = None
+        if qa_rows:
+            by_cat: dict[str, list[dict]] = defaultdict(list)
+            all_q: list[dict] = []
+            for r in qa_rows:
+                key = (r["dialog_id"], r["turn_idx"])
+                pred = "" if r.get("prediction") is None else r["prediction"]
+                ref = r["reference"]
+                unans = bool(r.get("unanswerable", False))
+                sc = score_qa_item(pred, ref, unanswerable=unans)
+                sm["qa_contains"][key] = 100.0 * sc["contains"]
+                sm["qa_em"][key] = 100.0 * sc["em"]
+                all_q.append(sc)
+                cat_lbl = str(r.get("qa_category") or ("unanswerable" if unans else "answerable"))
+                by_cat[cat_lbl].append(sc)
+            qn = len(all_q)
+            qa_agg = {
+                "n": qn,
+                "contains": 100.0 * sum(x["contains"] for x in all_q) / qn,
+                "em": 100.0 * sum(x["em"] for x in all_q) / qn,
+                "f1": 100.0 * sum(x["f1"] for x in all_q) / qn,
+                "abstained": 100.0 * sum(x["abstained"] for x in all_q) / qn,
+                "by_category": {
+                    cat: {
+                        "n": len(items),
+                        "contains": 100.0 * sum(x["contains"] for x in items) / len(items),
+                        "em": 100.0 * sum(x["em"] for x in items) / len(items),
+                        "f1": 100.0 * sum(x["f1"] for x in items) / len(items),
+                        "abstained": 100.0 * sum(x["abstained"] for x in items) / len(items),
+                    }
+                    for cat, items in sorted(by_cat.items())
+                },
+            }
+
+        bs_mean = None
+        if compute_bertscore:
+            valid_bs = [
+                (r, "" if r.get("prediction") is None else r["prediction"], r["reference"])
+                for r in ok_rows if r.get("reference") is not None
+            ]
+            if valid_bs:
+                bs_scores = bertscore_f1([p for _, p, _ in valid_bs], [rf for _, _, rf in valid_bs])
+                for (r, _, _), val in zip(valid_bs, bs_scores):
+                    sm["bertscore_f1"][(r["dialog_id"], r["turn_idx"])] = val
+                bs_mean = sum(bs_scores) / len(bs_scores)
         for r in ok_rows:
             key = (r["dialog_id"], r["turn_idx"])
             ref = r.get("reference")
@@ -257,6 +316,8 @@ def _per_sample_metric_maps(
             "f1": aq_pairs.get("f1"),
             "bleu1": aq_pairs.get("bleu1"),
             "bleu2": aq_pairs.get("bleu2"),
+            "qa": qa_agg,
+            "bertscore_f1": bs_mean,
             "avg_pred_words": aq_pairs.get("avg_pred_words"),
             "avg_ref_words": aq_pairs.get("avg_ref_words"),
             "retrieval": ret_agg,
@@ -308,6 +369,9 @@ def compute_stats_vs_baseline(
         ("f1", False),
         ("bleu1", False),
         ("bleu2", False),
+        ("qa_contains", False),
+        ("qa_em", False),
+        ("bertscore_f1", False),
         *((f"recall@{k}", False) for k in ks_clean),
         ("mrr", False),
         *((f"ndcg@{k}", False) for k in ks_clean),
@@ -360,6 +424,8 @@ def evaluate_run(
     n_boot: int = 10_000,
     seed: int = 42,
     meta: dict | None = None,
+    compute_bertscore: bool = False,
+    judge_summary: dict | None = None,
 ) -> dict:
     """Produce a complete research-grade evaluation report dict."""
     ks_clean = tuple(sorted({int(k) for k in ks if int(k) > 0}))
@@ -373,6 +439,7 @@ def evaluate_run(
 
     sample_scores, engines = _per_sample_metric_maps(
         rows_by_engine, annotations=annotations, ks=ks_clean,
+        dataset=dataset, compute_bertscore=compute_bertscore,
     )
     for eng, ms in mem_by_engine.items():
         if eng not in engines or not ms:
@@ -402,7 +469,8 @@ def evaluate_run(
         "native_knowledge_updates": False,
         "notes": "Custom or unrecognized dataset.",
     })
-    return {
+    out_report = {
+        "task": (meta or {}).get("task") or ("qa" if dataset in ("probes", "locomo") else "response"),
         "meta": {
             "dataset": dataset,
             "ks": list(ks_clean),
@@ -414,6 +482,9 @@ def evaluate_run(
         "engines": engines,
         "stats_vs_baseline": stats,
     }
+    if judge_summary:
+        out_report["judge"] = judge_summary
+    return out_report
 
 
 def render_markdown_report(report: dict) -> str:
@@ -450,6 +521,11 @@ def render_markdown_report(report: dict) -> str:
     add_row("Answer quality", "Token F1 (↑)", lambda m: _fmt_with_n(m["f1"], m["n_answer_quality"], m["n"]))
     add_row("Answer quality", "BLEU-1 (↑)", lambda m: _fmt_with_n(m["bleu1"], m["n_answer_quality"], m["n"]))
     add_row("Answer quality", "BLEU-2 (↑)", lambda m: _fmt_with_n(m["bleu2"], m["n_answer_quality"], m["n"]))
+    if any(engines[e].get("qa") for e in eng_names):
+        add_row("Answer quality", "QA Contains (↑)", lambda m: _fmt_num((m.get("qa") or {}).get("contains"), suffix="%"))
+        add_row("Answer quality", "QA Exact Match (↑)", lambda m: _fmt_num((m.get("qa") or {}).get("em"), suffix="%"))
+    if any(engines[e].get("bertscore_f1") is not None for e in eng_names):
+        add_row("Answer quality", "BERTScore F1 (↑)", lambda m: _fmt_num(m.get("bertscore_f1")))
 
     for k in ks:
         add_row(
@@ -553,5 +629,83 @@ def render_markdown_report(report: dict) -> str:
     if na_notes:
         lines += ["", "## Unavailable Metrics (Missing Ground Truth / Not Applicable)", "", *na_notes]
 
+    if any(engines[e].get("qa") and engines[e]["qa"].get("by_category") for e in eng_names):
+        lines += [
+            "",
+            "## QA Breakdown by Question Category",
+            "",
+            "| Engine | Category | n | Contains (%) | EM (%) | Token F1 | Abstained (%) |",
+            "|---|---|---:|---:|---:|---:|---:|",
+        ]
+        for eng in eng_names:
+            qa = engines[eng].get("qa") or {}
+            for cat, stats_c in (qa.get("by_category") or {}).items():
+                lines.append(
+                    f"| {eng} | {cat} | {stats_c['n']} | "
+                    f"{_fmt_num(stats_c.get('contains'))} | {_fmt_num(stats_c.get('em'))} | "
+                    f"{_fmt_num(stats_c.get('f1'))} | {_fmt_num(stats_c.get('abstained'))} |"
+                )
+
+    judge = report.get("judge") or {}
+    if judge:
+        lines += ["", "## LLM Judge Summary (Estimated, Separate From Ground-Truth Labels)", ""]
+        for e, v in (judge.get("single") or {}).items():
+            lines.append(f"- Single `{e}`: **{v['mean']}**/100 (95% CI {v['lo']}-{v['hi']}, n={v['n']})")
+        for k, v in (judge.get("pairwise") or {}).items():
+            lines.append(f"- Pairwise `{k}`: A={v['a']} / B={v['b']} / tie={v['tie']} (A win={v['a_win_rate']})")
+        for e, v in (judge.get("qa") or {}).items():
+            lines.append(f"- QA Judge `{e}`: **{v['accuracy']}%** ({v.get('by_category')})")
+        if "qa_premature_stop_rate" in judge:
+            lines.append(f"- Premature-stop rate (suf=yes, wrong): **{judge['qa_premature_stop_rate']}%**")
+        for e, v in (judge.get("audit") or {}).items():
+            lines.append(
+                f"- Memory Audit `{e}`: fabricated={v['fabricated_pct']}%, "
+                f"incorrect={v['incorrect_pct']}%, missing/mem={v['missing_per_memory']}"
+            )
+
     return "\n".join(lines) + "\n"
+
+
+def predictions_csv(out: Path) -> str:
+    """Export predictions.jsonl (plus attached single/qa judge columns if present) as CSV."""
+    def _read_j(p: Path) -> list[dict]:
+        if not p.exists():
+            return []
+        return [json.loads(line) for line in p.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+    single = {
+        (r["engine"], r["dialog_id"], str(r["item_id"])): r.get("score")
+        for r in _read_j(out / "judge_single.jsonl")
+    }
+    qa = {
+        (r["engine"], r["dialog_id"], str(r["item_id"])): r.get("correct")
+        for r in _read_j(out / "judge_qa.jsonl")
+    }
+    buf = io.StringIO()
+    cols = [
+        "engine", "dialog_id", "turn_idx", "qa_category", "stop_reason",
+        "query", "reference", "prediction", "memory_tokens",
+        "judge_single", "judge_qa", "error",
+    ]
+    w = csv.DictWriter(buf, fieldnames=cols)
+    w.writeheader()
+    for r in _read_j(out / "predictions.jsonl"):
+        item_id = str(r.get("item_id", r.get("turn_idx", "")))
+        key = (r["engine"], r["dialog_id"], item_id)
+        ts = r.get("trace_summary") or {}
+        w.writerow({
+            "engine": r.get("engine", ""),
+            "dialog_id": r.get("dialog_id", ""),
+            "turn_idx": r.get("turn_idx", ""),
+            "qa_category": r.get("qa_category", r.get("category", "")),
+            "stop_reason": r.get("stop_reason", ts.get("stop_reason", "")),
+            "query": r.get("query", r.get("question", "")),
+            "reference": r.get("reference", ""),
+            "prediction": r.get("prediction", ""),
+            "memory_tokens": r.get("memory_tokens", ""),
+            "judge_single": single.get(key, ""),
+            "judge_qa": qa.get(key, ""),
+            "error": r.get("error", ""),
+        })
+    return buf.getvalue()
 

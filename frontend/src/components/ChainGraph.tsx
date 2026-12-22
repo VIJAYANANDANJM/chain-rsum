@@ -57,6 +57,10 @@ export function ChainGraph({
     () => (memory ? Object.entries(memory.chains).filter(([, ch]) => ch.length > 0) : []),
     [memory],
   );
+  const catMetaMap = useMemo(
+    () => new Map((memory?.categories ?? []).map((c) => [c.name, c])),
+    [memory],
+  );
   const descByCat = useMemo(
     () => new Map((memory?.categories ?? []).map((c) => [c.name, c.description])),
     [memory],
@@ -83,17 +87,30 @@ export function ChainGraph({
   const rootY = 24;
   const catW = 204;
   const catH = 54;
-  const catY = 114;
+  const catYBase = 114;
+  const levelStepY = 82;
   const nodeW = 216;
   const nodeH = showLabels ? 86 : 52;
-  const nodeStartY = 206;
+  const catToNodeGap = 38;
   const nodeGapY = 28;
 
-  const visibleDepths = cats.map(([name, ch]) => (collapsed.has(name) ? 1 : ch.length));
+  const depthOf = (name: string) => name.split(" › ").length;
+  const catYFor = (name: string) => catYBase + (depthOf(name) - 1) * levelStepY;
+  const nodeStartYFor = (name: string) => catYFor(name) + catH + catToNodeGap;
+
   const numCols = Math.max(1, cats.length);
-  const maxDepth = Math.max(1, ...visibleDepths);
+  const maxBottom = Math.max(
+    catYBase + catH + catToNodeGap + nodeH,
+    ...cats.map(([name, ch]) => {
+      const count = collapsed.has(name) ? 1 : ch.length;
+      const startY = nodeStartYFor(name);
+      return collapsed.has(name)
+        ? startY + 44
+        : startY + count * nodeH + Math.max(0, count - 1) * nodeGapY;
+    }),
+  );
   const contentW = Math.max(420, padX * 2 + numCols * colW + (numCols - 1) * colGap);
-  const contentH = nodeStartY + maxDepth * nodeH + Math.max(0, maxDepth - 1) * nodeGapY + 36;
+  const contentH = maxBottom + 36;
   const rootX = contentW / 2;
 
   const layout = useMemo(() => {
@@ -103,10 +120,12 @@ export function ChainGraph({
     const nodePos = new Map<string, { x: number; y: number; cx: number; cy: number }>();
     cats.forEach(([name, ch], ci) => {
       const cx = startX + ci * (colW + colGap) + colW / 2;
-      catPos.set(name, { x: cx - catW / 2, cx, y: catY });
+      const cyTop = catYBase + (name.split(" › ").length - 1) * levelStepY;
+      const nStart = cyTop + catH + catToNodeGap;
+      catPos.set(name, { x: cx - catW / 2, cx, y: cyTop });
       if (!collapsed.has(name)) {
         ch.forEach((n, ni) => {
-          const y = nodeStartY + ni * (nodeH + nodeGapY);
+          const y = nStart + ni * (nodeH + nodeGapY);
           nodePos.set(n.node_id, { x: cx - nodeW / 2, y, cx, cy: y + nodeH / 2 });
         });
       }
@@ -291,15 +310,17 @@ export function ChainGraph({
               </marker>
             </defs>
 
-            {/* Root -> Categories */}
+            {/* Root -> Top-Level Categories & Parent -> Subtopic Tree Edges */}
             {cats.map(([name]) => {
               const cp = layout.catPos.get(name);
               if (!cp) return null;
+              const meta = catMetaMap.get(name);
+              const parentPos = meta?.parent ? layout.catPos.get(meta.parent) : undefined;
               const selected = activeFrame?.selectedCats ? activeFrame.selectedCats.has(name) : false;
               const dimmed = activeFrame?.selectedCats ? !selected : false;
               const catCol = categoryColor(name).hex;
-              const x1 = rootX;
-              const y1 = rootY + rootH;
+              const x1 = parentPos ? parentPos.cx : rootX;
+              const y1 = parentPos ? parentPos.y + catH : rootY + rootH;
               const x2 = cp.cx;
               const y2 = cp.y;
               const midY = (y1 + y2) / 2;
@@ -309,8 +330,9 @@ export function ChainGraph({
                   d={`M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}`}
                   fill="none"
                   stroke={selected ? "#38BDF8" : catCol}
-                  strokeWidth={selected ? 2.6 : 1.7}
-                  strokeOpacity={dimmed ? 0.16 : selected ? 0.95 : 0.45}
+                  strokeWidth={selected ? 2.6 : parentPos ? 2.0 : 1.7}
+                  strokeDasharray={parentPos ? "4 3" : undefined}
+                  strokeOpacity={dimmed ? 0.16 : selected ? 0.95 : 0.55}
                   filter={selected ? "url(#glow-cyan)" : undefined}
                 />
               );
@@ -481,7 +503,21 @@ export function ChainGraph({
                   style={{ backgroundColor: col.hex, boxShadow: `0 0 10px ${col.hex}88` }}
                 />
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-[12.5px] font-semibold text-[#F4F4F5]">{name}</div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="truncate text-[12.5px] font-semibold text-[#F4F4F5]">
+                      {name.includes(" › ") ? name.split(" › ").slice(-1)[0] : name}
+                    </span>
+                    {catMetaMap.get(name)?.status === "split" && (
+                      <span className="shrink-0 rounded bg-[#D4943A]/20 px-1 py-0.5 text-[9px] font-semibold text-[#E5A54B]">
+                        split
+                      </span>
+                    )}
+                    {catMetaMap.get(name)?.status === "merged" && (
+                      <span className="shrink-0 rounded bg-[#64748B]/25 px-1 py-0.5 text-[9px] font-semibold text-[#94A3B8]">
+                        merged
+                      </span>
+                    )}
+                  </div>
                   <div className="font-mono text-[10px] text-[#929BAA]">
                     {ch.length} version{ch.length > 1 ? "s" : ""}
                   </div>
@@ -522,7 +558,7 @@ export function ChainGraph({
                     return next;
                   })
                 }
-                style={{ left: cp.cx - nodeW / 2, top: nodeStartY, width: nodeW, height: 44 }}
+                style={{ left: cp.cx - nodeW / 2, top: nodeStartYFor(name), width: nodeW, height: 44 }}
                 className="absolute flex items-center justify-center rounded-xl border border-dashed border-[#344259] bg-[#191F2A]/85 font-mono text-[11px] text-[#929BAA] transition-colors hover:border-[#38BDF8] hover:text-[#F4F4F5] cursor-pointer"
               >
                 + {ch.length} hidden node{ch.length > 1 ? "s" : ""}

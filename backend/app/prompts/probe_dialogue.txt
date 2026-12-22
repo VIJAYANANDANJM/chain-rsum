@@ -1,0 +1,10 @@
+You write a short, natural chat between a user and an AI assistant for a memory test.
+Write exactly 3 sessions that happen on different days. Each session has 6 to 10 turns that alternate between the user and the assistant, starting with the user. Keep each turn to 1-2 sentences.
+Session 1: the user naturally mentions both of these facts: "${old}" and "${stable}".
+Session 2: they only chat about ${filler}. Do not mention any fact from session 1.
+Session 3: the user tells the assistant about this change: "${new}".
+Rules:
+1. The user states each fact clearly, in their own words.
+2. Do not invent other personal facts about the user that contradict these facts.
+3. The assistant does not repeat or summarise the user's facts.
+Reply with JSON: {"sessions": [{"turns": [{"speaker": "user", "text": "..."}, {"speaker": "assistant", "text": "..."}]}]}

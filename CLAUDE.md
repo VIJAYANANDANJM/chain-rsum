@@ -22,47 +22,60 @@ backend/
   app/db.py              SQLite helper (process-wide write lock, shared :memory:); tables llm_cache, embed_cache, judge_log
   app/dialogue.py        Turn/Session (speakers "user"/"assistant"), render_turns, approx_tokens
   app/trace.py           Trace: structured events for UI + eval logs
-  app/presets.py         demo presets (health_work = spec §7, long_life_changes = 6-session stress test)
+  app/presets.py         demo presets (health_work, long_life_changes, job_history, carecall_health)
   app/prompts/           *.txt templates (${var}); rsum_memory/rsum_response = paper Tables 1-2,
-                         context_only = Table B.12, style_chat = optional short-reply system msg
-  app/engines/           base.py (MemoryEngine, Retrieval, Reply), rsum.py, baselines.py (context_only),
-                         chainrsum.py (ChainRsumEngine); make_engine("chainrsum:V4") selects a variant
-  app/memory/            models.py (Category, Node), store.py (MemoryStore: append-only chains per profile,
-                         tables categories/nodes/engine_state), embedder.py (category_text, best_match)
-  app/pipeline/          config.py (ChainRsumConfig + VARIANTS V1..V11), categorizer.py (P_cat + γ-merge),
-                         updater.py (P_m + rule-based delta), writer.py (write_session = W1-W8),
-                         judge.py (P_sel/P_suf/P_nbr via judge_json), searcher.py (search = R2-R7),
-                         context.py (dedupe R8, render_memory, build_prompt P_r)
+                         context_only/bm25_response = Appendix B, P_split (D4), judge_*.txt
+  app/engines/           base.py (MemoryEngine, Retrieval, Reply), rsum.py,
+                         baselines.py (context_only, bm25, flat_rag),
+                         chainrsum.py (ChainRsumEngine); make_engine("chainrsum:V4") / "bm25:5" / "flat_rag:3"
+  app/memory/            models.py (Category tree fields + Node), store.py (MemoryStore: append-only
+                         chains, D4 status/parent/checked_version, bidirectional shared_links),
+                         embedder.py (category_text, best_match)
+  app/pipeline/          config.py (ChainRsumConfig + VARIANTS V1..V11, V9-SPEC, V9-FLAT, V10-EXACT),
+                         categorizer.py (P_cat + active-leaf γ-merge), hierarchy.py (D4 split/merge),
+                         updater.py (P_m + rule-based delta), writer.py (write_session = W1-W8 + semantic links),
+                         judge.py (P_sel/P_suf/P_nbr via judge_json), searcher.py (R2-R7 + P_sel safety net),
+                         context.py (exact + semantic dedupe R8, render_memory, build_prompt P_r)
   app/llm/               provider abstraction
     base.py              LLMClient / EmbedClient protocols, ChatResult, LLMError, cosine
     openai_compat.py     generic OpenAI-style client (groq.py, ollama.py subclass it)
     gemini.py            Gemini chat + batch embeddings (key in header, never in URL)
     local_embed.py       optional sentence-transformers embedder
     retry.py             per-provider RPM limiter + retry/backoff (429/5xx, Retry-After)
-    cache.py             CachedLLM / CachedEmbedder (SQLite) + metering
+    cache.py             CachedLLM / CachedEmbedder (SQLite) + metering + replay_only()
     meter.py             nested `metered()` scopes: calls, cached calls, tokens, latency
     json_utils.py        parse_json (fences, <think>), chat_json: retry once -> fallback
     judge_log.py         judge_json(): every P_sel/P_suf/P_nbr call logged to judge_log
     factory.py           make_llm / make_embedder; models checked against live lists
-  app/services/          appdb.py (users/profiles/chats/messages tables), auth.py (argon2 + token cookie),
+  app/services/          appdb.py (users/profiles/chats/messages/write_logs tables), auth.py (argon2 + cookie),
                          models.py (ModelRegistry: cached model lists, client pool, quota/unavailable flags),
-                         chats.py (ChatService: Live/Lab chats, streaming send/Compare, auto memory write, presets)
-  app/api/               routes.py (all /api routes), deps.py (current_user, SSE encoding, error mapping)
+                         chats.py (ChatService: Live/Lab chats, streaming Compare, replay, write_logs, stats, presets),
+                         evals.py (EvalService: background benchmark runner, cost estimate, progress, CSV)
+  app/api/               routes.py (all /api routes including /write-logs, /stats, /eval/*), deps.py
   app/main.py            create_app() + idle sweeper; `uvicorn app.main:app`
-  scripts/check_providers.py, demo_scenario.py, write_demo.py, calibrate_gamma.py
-  eval/datasets/         msc.py, carecall.py -> DialogueSample(past_sessions, current, targets())
-  eval/metrics.py        F1, BLEU-1/2 (x100)
-  eval/runner.py         resumable runs -> data/runs/<run_id>/{config.json,predictions.jsonl,memories.jsonl,summary.json}
+  scripts/               check_providers.py, demo_scenario.py, write_demo.py, calibrate_gamma.py,
+                         generate_probes.py, warm_demo.py
+  eval/datasets/         msc.py, carecall.py, locomo.py, probes.py -> DialogueSample(past_sessions, current, targets())
+  eval/probes/           changing_facts_v1.json (40 conversations / 160 questions), specs.py, REVIEW.md
+  eval/annotations.py    structured ground-truth schemas (retrieval, factual, hallucination, knowledge updates)
+  eval/metrics.py        Token F1, BLEU-1/2, QA EM/contains/abstention, Recall@K, MRR, NDCG@K, Factual P/R/F1,
+                         Hallucination Rate, Knowledge Update Acc, optional bertscore_f1
+  eval/stats.py          paired t-test (exact Student-t p-value), 95% t-CI, paired bootstrap CI, cluster bootstrap_ci
+  eval/cost.py           token/call cost estimator prior to spending quota
+  eval/judge.py          LLM-as-judge CLI (single, pairwise, qa, audit) -> judge_summary.json
+  eval/report.py         consolidated summary.json, report.md, predictions.csv
+  eval/runner.py         resumable unified CLI + background runner -> data/runs/<run_id>/
   tests/
 frontend/                Vite + React 19 + TS + Tailwind 4
   src/index.css          ALL theme colours (CSS variables, light + dark)
-  src/lib/               api.ts (fetch + SSE reader), types.ts, util.ts
-  src/components/        Shell (state), Sidebar, Conversation, Composer, ModelPicker, MemoryChip, Inspector,
-                         MyMemory (Live memory page), AuthPage, ui
+  src/lib/               api.ts (fetch + SSE reader), types.ts, util.ts, graphUtils.ts
+  src/components/        Shell, Sidebar, Conversation, Composer, ModelPicker, MemoryChip, Inspector,
+                         InspectorTabs (Writes/Stats), ChainGraph, RsumGraph, CompareWorkspace, ReplayBar,
+                         NodeInspectorPanel, ImportLiveModal, EvalPage, ErrorBoundary, MyMemory, AuthPage, ui
   vite.config.ts         /api proxy -> $CHAINRSUM_API (default http://127.0.0.1:8000)
 data/                    git-ignored: sqlite db, datasets, runs
 ```
-Planned: 4c (My memory page, Write trace/Rsum/Stats tabs, Cached replay, Docker), BM25 baseline, LoCoMo loader, BERTScore/LLM judge, Eval page.
+Completed Review 2 additions (no Docker yet): D4 dynamic hierarchical categories, full Lab UI (`Writes`/`Stats` tabs, `Cached replay`, `EvalPage`, `ErrorBoundary`, `job_history` + `carecall_health` presets, `warm_demo.py`), `BM25Engine`, `FlatRAGEngine` dense baseline, Changing-Facts 160-Q probe suite, `LoCoMo` + research-grade metrics (`Recall@K`, `MRR`, `NDCG@K`, `Factual P/R/F1`, `Hallucination Rate`, `KUA`, paired stats), `eval/cost.py`, `eval/judge.py`, semantic deduplication, semantic cross-category `shared_with` links, and `P_sel` cosine safety net. Docker packaging is intentionally deferred.
 Raw datasets live in `data/raw/{msc,carecall,locomo}/` (download URLs in each loader's docstring).
 
 ## Commands (run from `backend/`, venv at repo root `.venv`)
@@ -72,10 +85,12 @@ Raw datasets live in `data/raw/{msc,carecall,locomo}/` (download URLs in each lo
 - Demo scenario: `../.venv/Scripts/python -m scripts.demo_scenario --engines rsum,chainrsum[,context_only] [--style chat]` (prints read trace)
 - Write path demo: `../.venv/Scripts/python -m scripts.write_demo [--dataset carecall --index 0] [--gamma 0.64]`
 - γ calibration (embeddings only): `../.venv/Scripts/python -m scripts.calibrate_gamma`
-- Benchmark: `../.venv/Scripts/python -m eval.runner --dataset msc --session 5 --n 20 --engines rsum,chainrsum,chainrsum:V4 [--style chat] [--max-targets K] [--run-id ID]` (same run id resumes)
+- Benchmark: `../.venv/Scripts/python -m eval.runner --dataset msc --session 5 --n 20 --engines rsum,chainrsum,bm25:5,flat_rag [--style chat] [--max-targets K] [--estimate] [--run-id ID]` (same run id resumes)
+- LLM judge: `../.venv/Scripts/python -m eval.judge --run-id ID --mode single|pairwise|qa|audit [--a chainrsum --b rsum]`
+- Warm demo cache: `../.venv/Scripts/python -m scripts.warm_demo [--presets health_work] [--check]`
 - Set `PYTHONIOENCODING=utf-8` on Windows when piping output (emoji in model replies).
-- Web app: `cd backend && ../.venv/Scripts/python -m uvicorn app.main:app --reload --port 8000` + `cd frontend && npm run dev` (http://localhost:5173, proxies /api). Frontend checks: `npx tsc -b && npx eslint src && npm run build`.
-- Docker: not built yet (Phase 4c).
+- Web app: `cd backend && ../.venv/Scripts/python -m uvicorn app.main:app --reload --port 8000` + `cd frontend && npm run dev` (http://localhost:5173, proxies /api). Frontend checks: `npx tsc -b && npx eslint . && npm run build`.
+- Docker: intentionally deferred for now (Review 2 focuses on core features & evaluation).
 
 ## Configuration
 `.env` at repo root (git-ignored; `.env.example` lists names). Current verified choice:
@@ -85,9 +100,9 @@ The chat/decision provider+model is selectable per request (`make_llm(provider, 
 
 ## Conventions
 - All LLM calls go through `make_llm()` → `CachedLLM.chat(..., purpose=...)`; temperature 0 for decisions and generation.
-- Write path: facts are assigned to an existing category by exact name, else merged if cosine(name+example facts) >= γ, else a new chain (deferred until update + embedding succeed so failures leave no orphan categories). Within-category dedupe and same-session `shared_with` links use `_norm()` (lowercase, punctuation-stripped). `P_m` retries once if output exceeds `K` sentences (`k_retried` / `over_k_cap` traced). Nodes are only ever appended (`MemoryStore.append` assigns version); categories without new facts get no node. `store.check_embed_model()` rejects mismatched embedding models loudly.
-- Read path: P_sel ([] = no memory) -> top-k similar ∪ newest per selected chain (default k=2; V9-SPEC uses top-1 only) -> loop {P_suf; if NO expand neighbours (P_nbr per candidate); if chains exhausted follow shared_with} -> dedupe (newest numeric session first across categories, then version) -> P_r with only retrieved nodes. Stop reasons: sufficient, exhausted, t_max, fixed_k (`fixed_k_exceeded_at_start` flagged when step 1 hits budget), anchor_only, no_categories, no_memory (plus latest_all, all_nodes, newest_selected in non-search ablation modes). Fallbacks: P_sel -> all categories, P_suf -> NO, P_nbr -> don't add.
-- Variants (spec §9.4 + D2): V1 latest_all, V2 all_nodes, V4 newest_selected, V6 start context only (top-k ∪ newest, no loop), V7 older-only expansion (no shared jump), V8 no shared jump, V9 = full (default), V10 no dedupe, V11 fixed_k=4 instead of P_suf (override `--fixed-k` in eval to match V9's mean nodes), V9-SPEC original top-1 similarity anchor only (no newest). V0 = engine `rsum`. `ChainRsumConfig.grounded_pm` toggles D3 step 5 for ablations.
+- Write path: facts are assigned to an existing active category by exact name (or routed via active leaves), else merged if cosine(name+example facts) >= γ, else a new chain (deferred until update + embedding succeed so failures leave no orphan categories). Within-category dedupe and exact same-session `shared_with` links use `_norm()`, augmented by semantic cross-category `shared_with` linking when node embedding cosine >= `shared_link_sim` (0.78). `P_m` retries once if output exceeds `K` sentences. When D4 `hierarchy=True`, full chains trigger `maybe_split()` (`P_split`) into subtopics and small similar siblings merge via `maybe_merge()`. `MemoryStore.shared_links()` traverses both forward and reverse cross-session links. `store.check_embed_model()` rejects mismatched embedding models loudly.
+- Read path: P_sel ([] = no memory unless rescued by `sel_fallback_sim` cosine safety net, logging `sel_rescue`) -> top-k similar ∪ newest per selected chain (default k=2; V9-SPEC uses top-1 only) -> loop {P_suf; if NO expand neighbours (P_nbr per candidate, tree-aware across splits); if chains exhausted follow `shared_with`} -> exact + semantic `dedupe` (`semantic_dedupe_sim=0.88`, `V10-EXACT` disables semantic pass, `V10` disables all dedupe) -> P_r with only retrieved nodes.
+- Variants (spec §9.4 + D2 + D4): V1 latest_all, V2 all_nodes, V4 newest_selected, V6 start context only, V7 older-only expansion, V8 no shared jump, V9 = full (default), V10 no dedupe, V10-EXACT exact dedupe only, V11 fixed_k=4 instead of P_suf, V9-SPEC original top-1 anchor only, V9-FLAT flat categories (`hierarchy=False`). Baselines: `rsum`, `bm25[:k]`, `flat_rag[:k]`, `context_only`.
 - Trace events (read): categories_selected, anchor{score}, sufficiency{step, sufficient, missing}, expand{node_id, via, added, reason}, shared_jump, stop_reason, dedupe, memory_injected, response.
 - JSON mode: P_sel and P_cat answer with JSON arrays, which Groq's JSON mode rejects (HTTP 400), so they run with `json_mode=False` (tolerant parser + retry); P_suf/P_nbr use JSON mode.
 - Web app: SSE events from POST /chats/{id}/messages: user_message, trace{engine,...}, token{engine,text}, reply{engine,message}, error{engine,message,daily,model_status}, done. Memory session ids are `c<chat_id>.s<n>`; only messages after `chats.written_upto_id` are written.
@@ -123,10 +138,4 @@ The chat/decision provider+model is selectable per request (`make_llm(provider, 
 
 ## Status
 - Phase order (plan §6, §6c, §6d): 0 setup, 1 Rsum, 2 write path, 3 read path, 4a backend API, 4b core UI, **★ Review 1 (~40%): freeze branch + tag `review-1`**, 4c full UI + Docker, 4d dynamic hierarchical categories, 5 eval harness (build only), 6 demo polish, **7 all metric runs + analysis + report**. Phases 0-6 are verified by unit tests and functional checks only.
-- Done: Phases 0-3, 4a (API), 4b (UI), D2 (`k=2`), D3, `V9-SPEC`, and Phase A hardening (**124 backend tests** passing via `pytest -q`, clean `tsc --noEmit`).
-- Pulled forward from 4c at the user's request (2026-12-02): Live **My memory** page (topics, current version, history, saved time + source chat link, export, delete). Nodes now carry `created_at`.
-- Live checks done 2026-12-02 (pre-D2): write path on Health/Work and CareCall #0 (OK); A/B/C: Rsum A✓ B✓ C✓(injects all); ChainRsum A✗ (outdated anchor) B✓ C✓ (no memory).
-- Design update approved 2026-12-02 (docs/design/2026-12-02_retrieval-and-hierarchy-update.md; plan §6d): D1 keep reflective loop, D2 top-k ∪ newest start (**implemented, k=2**), D3 grounded `P_m` (**implemented**, toggleable via `grounded_pm`), D4 hierarchical categories as Phase 4d (planned).
-- **Review 1 / Phase A status:** D2 (`k=2`), D3, `V9-SPEC`, updated `V11` (`fixed_k=4`, `--fixed-k` override + `fixed_k_exceeded_at_start` flag), safe write-cursor handling, orphan-category prevention, `embed_model` / vector-dimension checks, numeric cross-category `dedupe()`, normalized `shared_with` (+ multi-category guidance in `P_cat.txt`), `K`-cap retry-once enforcement, 6-session `long_life_changes` preset, enhanced `eval/runner.py` (chunking, trace summaries, resume dedupe, CLI overrides), and 76-pair `calibrate_gamma.py` (`--quick`, `--save-json`) are all implemented. Still requiring live API keys: re-run live A/B/C + 6-session checks to warm `data/chainrsum.db`, and run `python -m scripts.calibrate_gamma --save-json data/runs/gamma_cal.json`.
-- Kept for Phase 7 (local only; `data/` is git-ignored): pilot benchmark `data/runs/msc-s5-n10-paper-openai_gpt-oss-120b/` (9 dialogs, paper style; Rsum F1 9.29 vs context-only 8.42, not significant).
-- Next after Review 1: Phase 4c, then 4d (hierarchical categories) — only when the user says to start.
+- Done (Review 1 + Review 2): Phases 0-6 code complete — D2, D3, Phase A hardening, D4 dynamic hierarchical categories, full Lab UI (`Writes`/`Stats`, `Cached replay`, `EvalPage`, `ErrorBoundary`, `warm_demo.py`, `job_history` + `carecall_health` presets), `BM25Engine` & `FlatRAGEngine` dense baseline, `probes` (40 conv / 160 Q) + `locomo` + research-grade metrics + paired stats + `eval/judge.py` + `eval/cost.py`, semantic deduplication, semantic `shared_with`, and `P_sel` cosine safety net. **171 backend tests** passing via `pytest -q`, clean `tsc -b`, `eslint`, and production Vite build. Docker deferred by user choice; full Phase 7 live API benchmark runs pending quota/execution.

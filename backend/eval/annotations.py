@@ -188,5 +188,20 @@ DATASET_CAPABILITIES: dict[str, dict] = {
             "require manual claim/update annotations."
         ),
     },
+    "probes": {
+        "native_answer_quality": True,
+        "native_efficiency": True,
+        "native_retrieval_relevance": True,
+        "native_factual_verdicts": False,
+        "native_hallucination_claims": False,
+        "native_knowledge_updates": False,
+        "notes": (
+            "Changing-facts probes provide 40 3-session conversations with 160 gold QA targets "
+            "(40 each of current, previous, unchanged, unanswerable) derived from hand-written "
+            "specs, plus native `evidence_sessions` on answerable questions for session-level "
+            "retrieval metrics. Claim-level Factual F1, Hallucination Rate, and stored-memory "
+            "Knowledge Update verdicts require manual or audited annotations."
+        ),
+    },
 }
 

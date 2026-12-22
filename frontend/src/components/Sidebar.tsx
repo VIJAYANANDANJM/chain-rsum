@@ -1,5 +1,5 @@
 import {
-  ArrowRightLeft, Brain, Check, FlaskConical, LogOut, MessageSquare, Moon, MoreHorizontal,
+  ArrowRightLeft, BarChart3, Brain, Check, FlaskConical, LogOut, MessageSquare, Moon, MoreHorizontal,
   PanelLeftClose, Pencil, Plus, Search, Sparkles, Sun, Trash2, X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -30,6 +30,8 @@ export interface SidebarProps {
   onLoadPreset: (id: string) => void;
   presetStatus: string | null;
   onOpenImportLive: () => void;
+  evalActive?: boolean;
+  onOpenEval?: () => void;
   memoryActive: boolean;
   onOpenMemory: () => void;
   mobileOpen?: boolean;
@@ -239,11 +241,13 @@ function LabSection(p: SidebarProps) {
             variant="ghost"
             className="h-7.5 w-full min-w-0 justify-start px-2 text-[12px] text-muted"
             onClick={() => p.onLoadPreset(pr.id)}
-            disabled={!!p.presetStatus}
+            disabled={!!p.presetStatus || pr.available === false}
+            title={pr.description || `Load demo: ${pr.title}`}
           >
             <Sparkles className="size-3 shrink-0 text-accent" />
-            <span className="truncate" title={`Load demo: ${pr.title}`}>
+            <span className="truncate">
               Demo: {pr.title}
+              {pr.available === false ? " (no data)" : ""}
             </span>
           </Button>
         ))}
@@ -257,6 +261,23 @@ function LabSection(p: SidebarProps) {
           <ArrowRightLeft className="size-3 shrink-0 text-muted" />
           <span className="truncate">Import live chats…</span>
         </Button>
+        {p.onOpenEval && (
+          <Button
+            size="sm"
+            variant={p.evalActive ? "secondary" : "ghost"}
+            className={cx(
+              "h-7.5 w-full min-w-0 justify-start px-2 text-[12px]",
+              p.evalActive ? "text-fg font-medium" : "text-muted",
+            )}
+            onClick={() => {
+              p.onOpenEval?.();
+              p.onCloseMobile?.();
+            }}
+          >
+            <BarChart3 className={cx("size-3 shrink-0", p.evalActive ? "text-accent" : "text-muted")} />
+            <span className="truncate">Evaluation suite</span>
+          </Button>
+        )}
       </div>
       {p.presetStatus && (
         <div className="flex items-center gap-2 rounded-lg bg-panel px-2 py-1.5 text-[11.5px] text-muted">

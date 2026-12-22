@@ -1,0 +1,5948 @@
+{
+  "name": "changing-facts probe set",
+  "version": 1,
+  "status": "draft",
+  "generator": {
+    "provider": "gemini",
+    "model": "gemini-3.5-flash-lite",
+    "date": "2026-12-02"
+  },
+  "conversations": [
+    {
+      "id": "p01",
+      "topic": "diet",
+      "reviewed": false,
+      "review_notes": "",
+      "auto_check": [],
+      "facts": {
+        "old": "I eat meat almost every day, mostly chicken",
+        "new": "I became vegetarian last month",
+        "stable": "I am allergic to peanuts",
+        "filler": "a cricket match"
+      },
+      "sessions": [
+        {
+          "session_id": 1,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hey there! I am planning my meals for the week and trying to figure out what to cook."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Planning ahead is a great strategy. What kind of dishes are you thinking about making?"
+            },
+            {
+              "speaker": "user",
+              "text": "I eat meat almost every day, mostly chicken since it is so versatile."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Chicken definitely offers a lot of different cooking possibilities."
+            },
+            {
+              "speaker": "user",
+              "text": "Just have to be careful with my cooking oils because I am allergic to peanuts."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That is a very important safety detail to keep in mind when preparing food."
+            },
+            {
+              "speaker": "user",
+              "text": "Exactly. I will probably stick to olive oil for safety."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Olive oil is a healthy and safe choice for everyday cooking."
+            }
+          ]
+        },
+        {
+          "session_id": 2,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Did you catch the cricket match last night? It was incredible!"
+            },
+            {
+              "speaker": "assistant",
+              "text": "I missed the live broadcast, but I heard it went down to the last over."
+            },
+            {
+              "speaker": "user",
+              "text": "It really did! The final batsman hit a massive six to win the game."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That sounds like an unforgettable finish for the fans watching."
+            },
+            {
+              "speaker": "user",
+              "text": "My heart was pounding the whole time. Are you following the rest of the tournament?"
+            },
+            {
+              "speaker": "assistant",
+              "text": "I am tracking the points table and team standings pretty closely."
+            }
+          ]
+        },
+        {
+          "session_id": 3,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hello again! I wanted to share a major update about my lifestyle."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Hello! I am always happy to hear what is new with you."
+            },
+            {
+              "speaker": "user",
+              "text": "I became vegetarian last month and completely cut out poultry."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That is quite a significant shift in your daily routine."
+            },
+            {
+              "speaker": "user",
+              "text": "It has been an interesting journey exploring new plant-based recipes."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Exploring new cuisines can be a really fun and rewarding experience."
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "p01-current",
+          "type": "current",
+          "question": "What kind of diet do I follow now?",
+          "answer": "vegetarian",
+          "evidence_sessions": [
+            3
+          ]
+        },
+        {
+          "id": "p01-previous",
+          "type": "previous",
+          "question": "What did I usually eat before changing my diet?",
+          "answer": "meat, mostly chicken",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p01-unchanged",
+          "type": "unchanged",
+          "question": "What am I allergic to?",
+          "answer": "peanuts",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p01-unanswerable",
+          "type": "unanswerable",
+          "question": "What is my blood type?",
+          "answer": "Not mentioned in the conversation.",
+          "evidence_sessions": []
+        }
+      ]
+    },
+    {
+      "id": "p02",
+      "topic": "job",
+      "reviewed": false,
+      "review_notes": "",
+      "auto_check": [],
+      "facts": {
+        "old": "I work as a data analyst at a bank",
+        "new": "I got promoted to team manager at the bank",
+        "stable": "I have worked at the same bank for six years",
+        "filler": "a new phone"
+      },
+      "sessions": [
+        {
+          "session_id": 1,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hey! I've been super busy crunching numbers at my job lately."
+            },
+            {
+              "speaker": "assistant",
+              "text": "It sounds like you have a lot on your plate. What kind of work do you do?"
+            },
+            {
+              "speaker": "user",
+              "text": "I work as a data analyst at a bank."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Financial data can definitely be very complex and demanding."
+            },
+            {
+              "speaker": "user",
+              "text": "Totally. In fact, I have worked at the same bank for six years now."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That is quite a long tenure in one place! You must know the systems inside out by now."
+            },
+            {
+              "speaker": "user",
+              "text": "For sure, though the reports never seem to end."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Hang in there, and make sure you take some time to rest."
+            }
+          ]
+        },
+        {
+          "session_id": 2,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "I finally decided to upgrade my mobile device today."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Oh nice! Which new phone did you end up getting?"
+            },
+            {
+              "speaker": "user",
+              "text": "I went with the latest model from Apple. The camera is incredible."
+            },
+            {
+              "speaker": "assistant",
+              "text": "The camera upgrades on those are usually fantastic. Have you tested it out yet?"
+            },
+            {
+              "speaker": "user",
+              "text": "Just taking some random test shots around the house. The battery life also seems much better."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Better battery life is always a huge plus. Enjoy exploring all the new features!"
+            }
+          ]
+        },
+        {
+          "session_id": 3,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hey, I have some big career news to share today!"
+            },
+            {
+              "speaker": "assistant",
+              "text": "That sounds exciting! What happened?"
+            },
+            {
+              "speaker": "user",
+              "text": "I got promoted to team manager at the bank."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Huge congratulations on the promotion! That is a major milestone."
+            },
+            {
+              "speaker": "user",
+              "text": "Thanks! I'm pretty thrilled, though I know the new responsibilities will be challenging."
+            },
+            {
+              "speaker": "assistant",
+              "text": "You are going to do great. Just take it one step at a time."
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "p02-current",
+          "type": "current",
+          "question": "What is my job now?",
+          "answer": "team manager at the bank",
+          "evidence_sessions": [
+            3
+          ]
+        },
+        {
+          "id": "p02-previous",
+          "type": "previous",
+          "question": "What was my job before the promotion?",
+          "answer": "data analyst at the bank",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p02-unchanged",
+          "type": "unchanged",
+          "question": "How long have I worked at my bank?",
+          "answer": "six years",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p02-unanswerable",
+          "type": "unanswerable",
+          "question": "What is my manager's name?",
+          "answer": "Not mentioned in the conversation.",
+          "evidence_sessions": []
+        }
+      ]
+    },
+    {
+      "id": "p03",
+      "topic": "city",
+      "reviewed": false,
+      "review_notes": "",
+      "auto_check": [],
+      "facts": {
+        "old": "I live in Chennai with my parents",
+        "new": "I moved to Bangalore for work",
+        "stable": "I grew up in Madurai",
+        "filler": "monsoon weather"
+      },
+      "sessions": [
+        {
+          "session_id": 1,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hey there! I'm just settling in after a long week of unpacking."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Moving can definitely be exhausting. I hope your new place is starting to feel like home!"
+            },
+            {
+              "speaker": "user",
+              "text": "It really is, especially since I live in Chennai with my parents right now."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That sounds lovely and comforting. Family company makes the transition much easier."
+            },
+            {
+              "speaker": "user",
+              "text": "True, though it's quite a bit busier here compared to when I grew up in Madurai."
+            },
+            {
+              "speaker": "assistant",
+              "text": "City changes can definitely take some getting used to. How are you spending the rest of your day?"
+            }
+          ]
+        },
+        {
+          "session_id": 2,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "The sky looks so grey and gloomy outside today."
+            },
+            {
+              "speaker": "assistant",
+              "text": "It certainly looks like a heavy downpour is on the way. Do you enjoy this kind of weather?"
+            },
+            {
+              "speaker": "user",
+              "text": "I love it when the monsoon arrives and brings a cool breeze."
+            },
+            {
+              "speaker": "assistant",
+              "text": "There is nothing quite like the smell of rain on dry earth. Are you staying indoors?"
+            },
+            {
+              "speaker": "user",
+              "text": "Yes, I am planning to read a book with a hot cup of tea."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That sounds like the absolute best way to spend a rainy afternoon."
+            }
+          ]
+        },
+        {
+          "session_id": 3,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "I have some big news to share about my living situation."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Oh? I am listening! What kind of news do you have?"
+            },
+            {
+              "speaker": "user",
+              "text": "I recently packed up my bags because I moved to Bangalore for work."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That sounds like an exciting new chapter for your career. How is the new city treating you so far?"
+            },
+            {
+              "speaker": "user",
+              "text": "It has been a whirlwind so far, but the office culture seems really nice."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Finding a great workplace makes all the difference when starting over in a new place."
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "p03-current",
+          "type": "current",
+          "question": "Which city do I live in now?",
+          "answer": "Bangalore",
+          "evidence_sessions": [
+            3
+          ]
+        },
+        {
+          "id": "p03-previous",
+          "type": "previous",
+          "question": "Where did I live before I moved?",
+          "answer": "Chennai, with my parents",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p03-unchanged",
+          "type": "unchanged",
+          "question": "Where did I grow up?",
+          "answer": "Madurai",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p03-unanswerable",
+          "type": "unanswerable",
+          "question": "What is my house number?",
+          "answer": "Not mentioned in the conversation.",
+          "evidence_sessions": []
+        }
+      ]
+    },
+    {
+      "id": "p04",
+      "topic": "pet",
+      "reviewed": false,
+      "review_notes": "",
+      "auto_check": [],
+      "facts": {
+        "old": "I have a cat named Milo",
+        "new": "Milo passed away and I adopted a dog named Bruno",
+        "stable": "I volunteer at an animal shelter on Sundays",
+        "filler": "a cooking show"
+      },
+      "sessions": [
+        {
+          "session_id": 1,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hey there! I'm having a pretty relaxing weekend so far."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That sounds wonderful. How are you planning to spend the rest of it?"
+            },
+            {
+              "speaker": "user",
+              "text": "Well, I volunteer at an animal shelter on Sundays, which takes up a good chunk of the day."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That is such rewarding work. I'm sure the animals appreciate your time."
+            },
+            {
+              "speaker": "user",
+              "text": "They really do! Plus, I have a cat named Milo at home who keeps me company when I get back."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Feline companionship is the best after a long day of helping out."
+            },
+            {
+              "speaker": "user",
+              "text": "Definitely. I should probably get some rest now to prepare for tomorrow."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Sleep well, and good luck with your volunteering tomorrow!"
+            }
+          ]
+        },
+        {
+          "session_id": 2,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Did you happen to catch that new baking competition show last night?"
+            },
+            {
+              "speaker": "assistant",
+              "text": "I didn't watch it live, but I've heard a lot of buzz about it. Was it good?"
+            },
+            {
+              "speaker": "user",
+              "text": "It was intense! One of the contestants completely burnt their signature cake."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Oh no, that's every baker's worst nightmare on national television."
+            },
+            {
+              "speaker": "user",
+              "text": "Right? I'm inspired to try making macarons this weekend though."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Macarons are notoriously tricky, but definitely worth the effort if they turn out."
+            },
+            {
+              "speaker": "user",
+              "text": "Wish me luck, I'm going to need it!"
+            },
+            {
+              "speaker": "assistant",
+              "text": "Sending you all the baking luck for a successful batch."
+            }
+          ]
+        },
+        {
+          "session_id": 3,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hi, it's been a rough couple of weeks for me lately."
+            },
+            {
+              "speaker": "assistant",
+              "text": "I'm so sorry to hear that. Do you want to talk about what's been going on?"
+            },
+            {
+              "speaker": "user",
+              "text": "Milo passed away recently, and the house has felt so empty without him."
+            },
+            {
+              "speaker": "assistant",
+              "text": "My deepest condolences. Losing a pet is an incredibly difficult experience."
+            },
+            {
+              "speaker": "user",
+              "text": "Thank you, it's been tough. But I recently took a step forward and adopted a dog named Bruno."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Opening your heart to a new companion is a brave and kind choice. How is Bruno settling in?"
+            },
+            {
+              "speaker": "user",
+              "text": "He's adjusting well and bringing a lot of lively energy into the place."
+            },
+            {
+              "speaker": "assistant",
+              "text": "I'm glad he's helping bring some warmth and joy back to your home."
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "p04-current",
+          "type": "current",
+          "question": "What pet do I have now?",
+          "answer": "a dog named Bruno",
+          "evidence_sessions": [
+            3
+          ]
+        },
+        {
+          "id": "p04-previous",
+          "type": "previous",
+          "question": "What was the name of my previous pet?",
+          "answer": "Milo, a cat",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p04-unchanged",
+          "type": "unchanged",
+          "question": "Where do I volunteer?",
+          "answer": "an animal shelter on Sundays",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p04-unanswerable",
+          "type": "unanswerable",
+          "question": "What breed is my dog?",
+          "answer": "Not mentioned in the conversation.",
+          "evidence_sessions": []
+        }
+      ]
+    },
+    {
+      "id": "p05",
+      "topic": "commute",
+      "reviewed": false,
+      "review_notes": "",
+      "auto_check": [],
+      "facts": {
+        "old": "I drive to the office every day",
+        "new": "I sold my car and now take the metro to work",
+        "stable": "My office is in the city centre",
+        "filler": "a weekend trip"
+      },
+      "sessions": [
+        {
+          "session_id": 1,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Morning! I drive to the office every day and traffic has been terrible lately."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Good morning! That sounds frustrating, especially during peak hours."
+            },
+            {
+              "speaker": "user",
+              "text": "It really is. My office is in the city centre, so parking is a nightmare too."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Finding a spot in the downtown area is always a struggle. Do you have reserved parking?"
+            },
+            {
+              "speaker": "user",
+              "text": "Nope, I just have to hunt for a garage every morning."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That adds so much extra stress to your start of the day."
+            },
+            {
+              "speaker": "user",
+              "text": "At least I get to listen to my favorite podcasts on the road."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That is definitely a silver lining. What kind of shows do you listen to?"
+            }
+          ]
+        },
+        {
+          "session_id": 2,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hey there! I am planning a weekend trip to the mountains."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That sounds wonderful! Which mountain range are you planning to visit?"
+            },
+            {
+              "speaker": "user",
+              "text": "We are heading up to the northern peaks for some hiking."
+            },
+            {
+              "speaker": "assistant",
+              "text": "The views up there are stunning this time of year. Are you staying in a cabin?"
+            },
+            {
+              "speaker": "user",
+              "text": "Yes, we rented a small wooden cabin right by the lake."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Cabin trips are the best way to disconnect and relax. Have you packed your gear yet?"
+            },
+            {
+              "speaker": "user",
+              "text": "Almost done packing, just need to grab some hiking boots and snacks."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Good snacks are essential for the trails. Have a fantastic trip!"
+            }
+          ]
+        },
+        {
+          "session_id": 3,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hello! I have a big update about my daily routine."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Hi! I am all ears, what kind of update?"
+            },
+            {
+              "speaker": "user",
+              "text": "I sold my car and now take the metro to work."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Oh, that is quite a big shift! How are you finding the ride so far?"
+            },
+            {
+              "speaker": "user",
+              "text": "It is actually so much faster and way less stressful."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Not having to deal with traffic or parking must be a huge relief."
+            },
+            {
+              "speaker": "user",
+              "text": "Definitely, I even get to read a book during the commute now."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That sounds like a wonderful way to use your travel time."
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "p05-current",
+          "type": "current",
+          "question": "How do I get to work now?",
+          "answer": "by metro",
+          "evidence_sessions": [
+            3
+          ]
+        },
+        {
+          "id": "p05-previous",
+          "type": "previous",
+          "question": "How did I commute before?",
+          "answer": "by car / I drove",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p05-unchanged",
+          "type": "unchanged",
+          "question": "Where is my office?",
+          "answer": "in the city centre",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p05-unanswerable",
+          "type": "unanswerable",
+          "question": "How much is my monthly metro pass?",
+          "answer": "Not mentioned in the conversation.",
+          "evidence_sessions": []
+        }
+      ]
+    },
+    {
+      "id": "p06",
+      "topic": "exercise",
+      "reviewed": false,
+      "review_notes": "",
+      "auto_check": [],
+      "facts": {
+        "old": "I go to the gym three times a week",
+        "new": "I stopped the gym and started swimming every morning",
+        "stable": "I have a knee injury from football",
+        "filler": "a new movie"
+      },
+      "sessions": [
+        {
+          "session_id": 1,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hey! I am trying to get back into a solid fitness routine these days."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That is awesome! What kind of routine are you thinking about starting?"
+            },
+            {
+              "speaker": "user",
+              "text": "Well, I go to the gym three times a week to keep things balanced."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That sounds like a very manageable and healthy schedule."
+            },
+            {
+              "speaker": "user",
+              "text": "Yeah, I have to be a bit careful though because I have a knee injury from football."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Ah, old sports injuries can definitely require you to modify your exercises."
+            },
+            {
+              "speaker": "user",
+              "text": "Definitely, I just focus on low-impact stuff mostly."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Smart approach. Consistency is key when working around physical limitations."
+            }
+          ]
+        },
+        {
+          "session_id": 2,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Have you heard about that new sci-fi movie that just came out?"
+            },
+            {
+              "speaker": "assistant",
+              "text": "Yes, I have! Are you planning on checking it out this weekend?"
+            },
+            {
+              "speaker": "user",
+              "text": "I actually saw it last night with some friends."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Oh nice! What did you think of the visual effects and the plot?"
+            },
+            {
+              "speaker": "user",
+              "text": "The visuals were incredible, but the ending felt a bit rushed."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That seems to be a common complaint in a lot of modern blockbusters."
+            },
+            {
+              "speaker": "user",
+              "text": "True, still worth a watch on the big screen though."
+            },
+            {
+              "speaker": "assistant",
+              "text": "I completely agree about seeing those kinds of films in theaters."
+            }
+          ]
+        },
+        {
+          "session_id": 3,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Good morning! I wanted to tell you about a shift in my routine."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Good morning! I am all ears, what kind of change are you making?"
+            },
+            {
+              "speaker": "user",
+              "text": "I stopped the gym and started swimming every morning."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That is a major shift in your daily habits! How are you liking it so far?"
+            },
+            {
+              "speaker": "user",
+              "text": "I love it much more than lifting weights inside."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Morning swims are such a refreshing way to start the day."
+            },
+            {
+              "speaker": "user",
+              "text": "They really wake you up and feel great on the joints."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That makes total sense for a great start to your morning."
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "p06-current",
+          "type": "current",
+          "question": "What exercise do I do now?",
+          "answer": "swimming every morning",
+          "evidence_sessions": [
+            3
+          ]
+        },
+        {
+          "id": "p06-previous",
+          "type": "previous",
+          "question": "What exercise did I do before swimming?",
+          "answer": "gym three times a week",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p06-unchanged",
+          "type": "unchanged",
+          "question": "What injury do I have?",
+          "answer": "a knee injury from football",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p06-unanswerable",
+          "type": "unanswerable",
+          "question": "What is my resting heart rate?",
+          "answer": "Not mentioned in the conversation.",
+          "evidence_sessions": []
+        }
+      ]
+    },
+    {
+      "id": "p07",
+      "topic": "relationship",
+      "reviewed": false,
+      "review_notes": "",
+      "auto_check": [],
+      "facts": {
+        "old": "I am single",
+        "new": "I got engaged to my partner Ananya",
+        "stable": "My best friend is called Ravi",
+        "filler": "a music concert"
+      },
+      "sessions": [
+        {
+          "session_id": 1,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hey! I've been enjoying living on my own lately since I am single and have the whole place to myself."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That sounds really peaceful! Having your own space is wonderful for unwinding after a long day."
+            },
+            {
+              "speaker": "user",
+              "text": "Definitely. My best friend is called Ravi, and we spent the entire weekend cooking together."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Cooking together is such a fun way to catch up. What did you end up making?"
+            },
+            {
+              "speaker": "user",
+              "text": "We tried making homemade pasta from scratch, which was quite messy."
+            },
+            {
+              "speaker": "assistant",
+              "text": "At least homemade pasta always tastes amazing, even if it makes a huge mess in the kitchen!"
+            }
+          ]
+        },
+        {
+          "session_id": 2,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hi there! I am going to an indie rock concert this Friday night."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That sounds like a blast! Are you looking forward to seeing anyone specific?"
+            },
+            {
+              "speaker": "user",
+              "text": "Yes, my favorite band is playing, and I managed to get front-row tickets."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Front-row tickets are incredible! You're going to have an amazing view of the stage."
+            },
+            {
+              "speaker": "user",
+              "text": "I can't wait to hear all my favorite songs live."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Have a wonderful time dancing the night away!"
+            }
+          ]
+        },
+        {
+          "session_id": 3,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hello! I have some really exciting personal news to share with you today."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Ooh, I'd love to hear it! What's going on?"
+            },
+            {
+              "speaker": "user",
+              "text": "I got engaged to my partner Ananya over the weekend during a trip to the mountains."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Huge congratulations to you both! That sounds like an unforgettable setting for a proposal."
+            },
+            {
+              "speaker": "user",
+              "text": "Thank you so much, we are over the moon right now."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Enjoy every moment of this special time celebrating together."
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "p07-current",
+          "type": "current",
+          "question": "What is my relationship status now?",
+          "answer": "engaged to Ananya",
+          "evidence_sessions": [
+            3
+          ]
+        },
+        {
+          "id": "p07-previous",
+          "type": "previous",
+          "question": "What was my relationship status earlier?",
+          "answer": "single",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p07-unchanged",
+          "type": "unchanged",
+          "question": "What is my best friend's name?",
+          "answer": "Ravi",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p07-unanswerable",
+          "type": "unanswerable",
+          "question": "When is my wedding date?",
+          "answer": "Not mentioned in the conversation.",
+          "evidence_sessions": []
+        }
+      ]
+    },
+    {
+      "id": "p08",
+      "topic": "study",
+      "reviewed": false,
+      "review_notes": "",
+      "auto_check": [],
+      "facts": {
+        "old": "I am studying for a bachelor's in mechanical engineering",
+        "new": "I switched my major to computer science",
+        "stable": "I study at Anna University",
+        "filler": "college fest"
+      },
+      "sessions": [
+        {
+          "session_id": 1,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hey! I've been super busy lately with my classes."
+            },
+            {
+              "speaker": "assistant",
+              "text": "What are you currently studying?"
+            },
+            {
+              "speaker": "user",
+              "text": "I am working hard on getting my bachelor's in mechanical engineering."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That sounds like a challenging and rewarding field."
+            },
+            {
+              "speaker": "user",
+              "text": "It definitely is, especially here at Anna University."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Campus life must keep you on your toes over there."
+            }
+          ]
+        },
+        {
+          "session_id": 2,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Are you ready for the big college fest coming up?"
+            },
+            {
+              "speaker": "assistant",
+              "text": "I am! Are you planning to attend any of the events?"
+            },
+            {
+              "speaker": "user",
+              "text": "Definitely going to the music concert on the opening night."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That should be a lot of fun. Who is performing?"
+            },
+            {
+              "speaker": "user",
+              "text": "Some local indie bands that I really like."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Hope you get a great spot near the front stage."
+            }
+          ]
+        },
+        {
+          "session_id": 3,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hey, I wanted to tell you about a big change in my academic life."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Oh? What happened?"
+            },
+            {
+              "speaker": "user",
+              "text": "I switched my major to computer science."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That is a big pivot! How are you feeling about the new classes so far?"
+            },
+            {
+              "speaker": "user",
+              "text": "A bit overwhelmed by the coding, but I think I'll enjoy it more."
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "p08-current",
+          "type": "current",
+          "question": "What am I studying now?",
+          "answer": "computer science",
+          "evidence_sessions": [
+            3
+          ]
+        },
+        {
+          "id": "p08-previous",
+          "type": "previous",
+          "question": "What was my major before I switched?",
+          "answer": "mechanical engineering",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p08-unchanged",
+          "type": "unchanged",
+          "question": "Which university do I study at?",
+          "answer": "Anna University",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p08-unanswerable",
+          "type": "unanswerable",
+          "question": "What was my grade in maths last semester?",
+          "answer": "Not mentioned in the conversation.",
+          "evidence_sessions": []
+        }
+      ]
+    },
+    {
+      "id": "p09",
+      "topic": "coffee",
+      "reviewed": false,
+      "review_notes": "",
+      "auto_check": [],
+      "facts": {
+        "old": "I drink three cups of coffee a day",
+        "new": "I quit coffee and only drink green tea now",
+        "stable": "I wake up at 6 am every day",
+        "filler": "a book club"
+      },
+      "sessions": [
+        {
+          "session_id": 1,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hey there! I am trying to get more done in the mornings since I wake up at 6 am every day."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That is certainly early! Getting an early start can definitely help you tackle your to-do list."
+            },
+            {
+              "speaker": "user",
+              "text": "It really does, though I definitely need my fuel. I drink three cups of coffee a day to keep going."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Caffeine is a classic way to power through the morning hours. Just make sure it doesn't keep you up too late at night."
+            },
+            {
+              "speaker": "user",
+              "text": "Don't worry, I usually cut it off well before evening. Do you have any good playlist recommendations for focus?"
+            },
+            {
+              "speaker": "assistant",
+              "text": "I certainly do. Lo-fi beats and instrumental jazz are always fantastic choices for maintaining deep focus."
+            }
+          ]
+        },
+        {
+          "session_id": 2,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hi again! My book club is meeting this weekend to discuss a new mystery novel."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That sounds like a lot of fun. What is the title of the book you are reading?"
+            },
+            {
+              "speaker": "user",
+              "text": "We are reading a thriller by a debut author. Everyone in the group seems really excited about the plot twists."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Mystery thrillers are great for discussions because everyone usually has a different theory."
+            },
+            {
+              "speaker": "user",
+              "text": "Exactly! I am hosting this time, so I need to prep some snacks."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Simple finger foods and a nice batch of pastries usually work wonderfully for book gatherings."
+            }
+          ]
+        },
+        {
+          "session_id": 3,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hello! I wanted to share a pretty big lifestyle update with you today."
+            },
+            {
+              "speaker": "assistant",
+              "text": "I am listening. What kind of update are we talking about?"
+            },
+            {
+              "speaker": "user",
+              "text": "Well, I quit coffee and only drink green tea now."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That is quite a notable shift in your daily routine. How are you feeling with the new beverage choice?"
+            },
+            {
+              "speaker": "user",
+              "text": "I feel much calmer and my energy levels are way more stable throughout the afternoon."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That is wonderful to hear, especially since green tea has a much gentler level of caffeine."
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "p09-current",
+          "type": "current",
+          "question": "What do I drink now instead of coffee?",
+          "answer": "green tea",
+          "evidence_sessions": [
+            3
+          ]
+        },
+        {
+          "id": "p09-previous",
+          "type": "previous",
+          "question": "How much coffee did I drink before quitting?",
+          "answer": "three cups a day",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p09-unchanged",
+          "type": "unchanged",
+          "question": "What time do I wake up?",
+          "answer": "6 am",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p09-unanswerable",
+          "type": "unanswerable",
+          "question": "Which brand of tea do I buy?",
+          "answer": "Not mentioned in the conversation.",
+          "evidence_sessions": []
+        }
+      ]
+    },
+    {
+      "id": "p10",
+      "topic": "phone",
+      "reviewed": false,
+      "review_notes": "",
+      "auto_check": [],
+      "facts": {
+        "old": "I use an old Android phone",
+        "new": "I bought a new iPhone last week",
+        "stable": "I take a lot of photos of birds",
+        "filler": "birdwatching trip"
+      },
+      "sessions": [
+        {
+          "session_id": 1,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hey, I spent my entire morning outside trying to capture some good shots with my old Android phone."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That sounds like a peaceful way to spend the morning. Did you manage to get any good pictures?"
+            },
+            {
+              "speaker": "user",
+              "text": "Yes, I take a lot of photos of birds, and I finally got a clear shot of a blue jay."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Blue jays are so vibrant and energetic. Catching one on camera is definitely a rewarding moment."
+            },
+            {
+              "speaker": "user",
+              "text": "It really is, even if the camera struggles a bit in low light."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Older camera sensors can definitely make tricky lighting conditions a challenge."
+            },
+            {
+              "speaker": "user",
+              "text": "True, but it gets the job done most of the time."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That is what matters most when you are out enjoying nature."
+            }
+          ]
+        },
+        {
+          "session_id": 2,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "I am planning a big weekend trip to the wetland reserve."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That sounds like an exciting adventure. Are you hoping to spot some interesting wildlife there?"
+            },
+            {
+              "speaker": "user",
+              "text": "Definitely, I heard several rare species have been sighted in the area lately."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Make sure you pack some comfortable walking shoes and plenty of water."
+            },
+            {
+              "speaker": "user",
+              "text": "Good call, I will also bring my binoculars so I can scan the distant tree line."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Binoculars are a must-have for getting a closer look at the local fauna."
+            },
+            {
+              "speaker": "user",
+              "text": "I will let you know how the excursion goes when I get back."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Have a wonderful time exploring the trails."
+            }
+          ]
+        },
+        {
+          "session_id": 3,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "I have some big news to share about my tech setup."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Oh? I am listening. What changed?"
+            },
+            {
+              "speaker": "user",
+              "text": "I bought a new iPhone last week."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That is quite an upgrade! How are you finding it so far?"
+            },
+            {
+              "speaker": "user",
+              "text": "It feels so fast, and the screen is exceptionally bright."
+            },
+            {
+              "speaker": "assistant",
+              "text": "The display quality on newer models is definitely a huge step forward."
+            },
+            {
+              "speaker": "user",
+              "text": "I am looking forward to testing out all the new features."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Enjoy exploring everything your new device can do."
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "p10-current",
+          "type": "current",
+          "question": "Which phone do I use now?",
+          "answer": "an iPhone",
+          "evidence_sessions": [
+            3
+          ]
+        },
+        {
+          "id": "p10-previous",
+          "type": "previous",
+          "question": "What phone did I use before?",
+          "answer": "an old Android phone",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p10-unchanged",
+          "type": "unchanged",
+          "question": "What do I like photographing?",
+          "answer": "birds",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p10-unanswerable",
+          "type": "unanswerable",
+          "question": "What colour is my phone case?",
+          "answer": "Not mentioned in the conversation.",
+          "evidence_sessions": []
+        }
+      ]
+    },
+    {
+      "id": "p11",
+      "topic": "hobby",
+      "reviewed": false,
+      "review_notes": "",
+      "auto_check": [],
+      "facts": {
+        "old": "I play the guitar in the evenings",
+        "new": "I gave up guitar and started learning the piano",
+        "stable": "I sing in a choir",
+        "filler": "a festival"
+      },
+      "sessions": [
+        {
+          "session_id": 1,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hi there! How are you doing today?"
+            },
+            {
+              "speaker": "assistant",
+              "text": "Hello! I'm doing well, thank you. How can I help you today?"
+            },
+            {
+              "speaker": "user",
+              "text": "Not much, just relaxing after a long day at work. I usually play the guitar in the evenings to unwind."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That sounds like a wonderful and peaceful way to decompress after working."
+            },
+            {
+              "speaker": "user",
+              "text": "It really is. I also sing in a choir twice a week, which keeps my schedule pretty busy."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Music seems to play a really big part in your daily life."
+            },
+            {
+              "speaker": "user",
+              "text": "Definitely! Have you heard any good music lately?"
+            },
+            {
+              "speaker": "assistant",
+              "text": "I've been exploring some ambient soundtracks recently. Do you have any favorite genres?"
+            }
+          ]
+        },
+        {
+          "session_id": 2,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Good morning! Are you ready for some weekend planning?"
+            },
+            {
+              "speaker": "assistant",
+              "text": "Good morning! Always. What kind of event are you thinking about?"
+            },
+            {
+              "speaker": "user",
+              "text": "I'm planning to check out the downtown food festival this Saturday."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Oh, that sounds like a lot of fun. Are you going with friends?"
+            },
+            {
+              "speaker": "user",
+              "text": "Yes, a few of us from work are heading there around noon."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Make sure you arrive early if you want to avoid the biggest crowds."
+            },
+            {
+              "speaker": "user",
+              "text": "That is a great tip, I will definitely do that."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Have a fantastic time trying out all the different food stalls!"
+            }
+          ]
+        },
+        {
+          "session_id": 3,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hey, I wanted to tell you about a big change in my hobbies."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Oh really? What kind of change are you making?"
+            },
+            {
+              "speaker": "user",
+              "text": "Well, I gave up guitar because I just wasn't finding the time for it anymore."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Transitions like that can be tough, but sometimes it is necessary to clear up some space."
+            },
+            {
+              "speaker": "user",
+              "text": "Instead, I started learning the piano, which has been really exciting so far."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That is a wonderful instrument to pick up. How are your very first lessons going?"
+            },
+            {
+              "speaker": "user",
+              "text": "They are going well, though reading two clefs at once is quite a challenge."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That is definitely a common hurdle at the beginning, but practice will make it click."
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "p11-current",
+          "type": "current",
+          "question": "Which instrument am I learning now?",
+          "answer": "the piano",
+          "evidence_sessions": [
+            3
+          ]
+        },
+        {
+          "id": "p11-previous",
+          "type": "previous",
+          "question": "Which instrument did I play before?",
+          "answer": "the guitar",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p11-unchanged",
+          "type": "unchanged",
+          "question": "What group do I sing in?",
+          "answer": "a choir",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p11-unanswerable",
+          "type": "unanswerable",
+          "question": "Who is my piano teacher?",
+          "answer": "Not mentioned in the conversation.",
+          "evidence_sessions": []
+        }
+      ]
+    },
+    {
+      "id": "p12",
+      "topic": "sleep",
+      "reviewed": false,
+      "review_notes": "",
+      "auto_check": [],
+      "facts": {
+        "old": "I usually sleep at 2 am",
+        "new": "I now go to bed at 10 pm to fix my sleep",
+        "stable": "I work night shifts twice a month",
+        "filler": "a TV series"
+      },
+      "sessions": [
+        {
+          "session_id": 1,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hey there! I am trying to figure out a better routine for my unusual schedule."
+            },
+            {
+              "speaker": "assistant",
+              "text": "I can help with that. What does your current daily routine look like?"
+            },
+            {
+              "speaker": "user",
+              "text": "Well, I usually sleep at 2 am most nights."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That is pretty late. Does that timing work well for your job?"
+            },
+            {
+              "speaker": "user",
+              "text": "Not really, but I work night shifts twice a month so it kind of throws things off."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Night shifts can definitely disrupt your internal clock. How do you usually recover after those?"
+            },
+            {
+              "speaker": "user",
+              "text": "I just try to catch up on sleep whenever I can during the day."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That sounds exhausting, but hopefully you find some quiet time to rest."
+            }
+          ]
+        },
+        {
+          "session_id": 2,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hi! Have you watched any good television shows lately?"
+            },
+            {
+              "speaker": "assistant",
+              "text": "I have been hearing a lot about that new sci-fi thriller series."
+            },
+            {
+              "speaker": "user",
+              "text": "Oh, are you talking about the one set in space?"
+            },
+            {
+              "speaker": "assistant",
+              "text": "Yes, that is the one! The visual effects in it are incredible."
+            },
+            {
+              "speaker": "user",
+              "text": "I watched the first three episodes last weekend and loved the plot twists."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Those twists really keep you guessing. Who is your favorite character so far?"
+            },
+            {
+              "speaker": "user",
+              "text": "Definitely the pilot, she is so clever and resourceful."
+            }
+          ]
+        },
+        {
+          "session_id": 3,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hello again! I wanted to share an update about my health."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Hello! I am always glad to hear from you. What is the update?"
+            },
+            {
+              "speaker": "user",
+              "text": "I now go to bed at 10 pm to fix my sleep."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That sounds like a major adjustment to make. How are you feeling with the earlier bedtime?"
+            },
+            {
+              "speaker": "user",
+              "text": "It has been tough at first, but I am waking up with way more energy."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That is wonderful progress. Consistency is key when making changes like that."
+            },
+            {
+              "speaker": "user",
+              "text": "Thanks for the encouragement, I will keep sticking with it."
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "p12-current",
+          "type": "current",
+          "question": "What time do I go to bed now?",
+          "answer": "10 pm",
+          "evidence_sessions": [
+            3
+          ]
+        },
+        {
+          "id": "p12-previous",
+          "type": "previous",
+          "question": "What time did I use to sleep?",
+          "answer": "2 am",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p12-unchanged",
+          "type": "unchanged",
+          "question": "How often do I work night shifts?",
+          "answer": "twice a month",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p12-unanswerable",
+          "type": "unanswerable",
+          "question": "How many hours did I sleep last night?",
+          "answer": "Not mentioned in the conversation.",
+          "evidence_sessions": []
+        }
+      ]
+    },
+    {
+      "id": "p13",
+      "topic": "car",
+      "reviewed": false,
+      "review_notes": "",
+      "auto_check": [],
+      "facts": {
+        "old": "I drive a red hatchback",
+        "new": "I traded the hatchback for an electric SUV",
+        "stable": "I learned to drive at 18",
+        "filler": "road trips"
+      },
+      "sessions": [
+        {
+          "session_id": 1,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hey, I'm planning a weekend getaway and getting my car ready. It's a trusty red hatchback, so it's good on gas."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That sounds like a fun trip! Red hatchbacks are definitely great for fuel efficiency."
+            },
+            {
+              "speaker": "user",
+              "text": "Yeah, it has served me well ever since I learned to drive at 18."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Driving is such a liberating milestone when you finally get the hang of it."
+            },
+            {
+              "speaker": "user",
+              "text": "Definitely, I felt so independent back then."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Where are you hoping to head out to for your getaway?"
+            },
+            {
+              "speaker": "user",
+              "text": "I'm thinking about visiting some state parks up north."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That area has some incredible scenery for a weekend drive."
+            }
+          ]
+        },
+        {
+          "session_id": 2,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "I'm mapping out another road trip for this month."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Ooh, road trips are the best way to explore new places. Where are you thinking of going?"
+            },
+            {
+              "speaker": "user",
+              "text": "I want to drive down the coastal highway to see the ocean views."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That route has some breathtaking overlooks and hidden beaches."
+            },
+            {
+              "speaker": "user",
+              "text": "Do you have any favorite playlist recommendations for long stretches of highway?"
+            },
+            {
+              "speaker": "assistant",
+              "text": "Classic indie rock and upbeat synth-pop usually make for great driving music."
+            }
+          ]
+        },
+        {
+          "session_id": 3,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Guess what? I finally traded the hatchback in for an electric SUV."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That is a big change! How are you liking the transition to electric so far?"
+            },
+            {
+              "speaker": "user",
+              "text": "It is so quiet and smooth to drive compared to my old car."
+            },
+            {
+              "speaker": "assistant",
+              "text": "The instant torque on those models is always a lot of fun."
+            },
+            {
+              "speaker": "user",
+              "text": "Plus, I won't have to worry about buying gas anymore."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Not stopping at the pump is definitely one of the best perks."
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "p13-current",
+          "type": "current",
+          "question": "What car do I drive now?",
+          "answer": "an electric SUV",
+          "evidence_sessions": [
+            3
+          ]
+        },
+        {
+          "id": "p13-previous",
+          "type": "previous",
+          "question": "What car did I have before?",
+          "answer": "a red hatchback",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p13-unchanged",
+          "type": "unchanged",
+          "question": "At what age did I learn to drive?",
+          "answer": "18",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p13-unanswerable",
+          "type": "unanswerable",
+          "question": "What is my car's registration number?",
+          "answer": "Not mentioned in the conversation.",
+          "evidence_sessions": []
+        }
+      ]
+    },
+    {
+      "id": "p14",
+      "topic": "language",
+      "reviewed": false,
+      "review_notes": "",
+      "auto_check": [],
+      "facts": {
+        "old": "I am learning French",
+        "new": "I stopped French and am learning Japanese now",
+        "stable": "I speak Tamil at home",
+        "filler": "anime"
+      },
+      "sessions": [
+        {
+          "session_id": 1,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hey there! I am trying to pick up a new language lately, specifically I am learning French."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That is a wonderful language to study! How are you finding the pronunciation so far?"
+            },
+            {
+              "speaker": "user",
+              "text": "It is a bit tricky, but fun. At least I have plenty of practice with other languages since I speak Tamil at home."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Being multilingual definitely helps your brain adapt to new grammatical structures."
+            },
+            {
+              "speaker": "user",
+              "text": "True! Do you have any good tips for daily vocabulary building?"
+            },
+            {
+              "speaker": "assistant",
+              "text": "Using flashcard apps and labelling objects around your house can make a huge difference."
+            }
+          ]
+        },
+        {
+          "session_id": 2,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hi! Have you watched any good anime lately?"
+            },
+            {
+              "speaker": "assistant",
+              "text": "I do not watch shows myself, but I hear great things about the latest fantasy series."
+            },
+            {
+              "speaker": "user",
+              "text": "You should check out the new season of Demon Slayer if you ever get the chance."
+            },
+            {
+              "speaker": "assistant",
+              "text": "The animation quality on that one is supposed to be incredible."
+            },
+            {
+              "speaker": "user",
+              "text": "It really is stunning. The fight scenes are pure art."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Visual spectacles like that definitely draw massive crowds."
+            }
+          ]
+        },
+        {
+          "session_id": 3,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hey, I wanted to tell you about a change in my routine. I stopped French and am learning Japanese now."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That is an exciting switch! How are you enjoying it compared to your previous studies?"
+            },
+            {
+              "speaker": "user",
+              "text": "The writing system is completely different, but I am super motivated."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Learning the kanji takes a lot of patience, but it is very rewarding."
+            },
+            {
+              "speaker": "user",
+              "text": "I am starting with hiragana first so I don't get overwhelmed."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That is definitely the best way to build a solid foundation."
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "p14-current",
+          "type": "current",
+          "question": "Which language am I learning now?",
+          "answer": "Japanese",
+          "evidence_sessions": [
+            3
+          ]
+        },
+        {
+          "id": "p14-previous",
+          "type": "previous",
+          "question": "Which language was I learning before?",
+          "answer": "French",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p14-unchanged",
+          "type": "unchanged",
+          "question": "Which language do I speak at home?",
+          "answer": "Tamil",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p14-unanswerable",
+          "type": "unanswerable",
+          "question": "What score did I get in my last language test?",
+          "answer": "Not mentioned in the conversation.",
+          "evidence_sessions": []
+        }
+      ]
+    },
+    {
+      "id": "p15",
+      "topic": "medication",
+      "reviewed": false,
+      "review_notes": "",
+      "auto_check": [],
+      "facts": {
+        "old": "I take 500 mg of metformin every morning",
+        "new": "My doctor increased my metformin to 1000 mg a day",
+        "stable": "I have type 2 diabetes",
+        "filler": "a family wedding"
+      },
+      "sessions": [
+        {
+          "session_id": 1,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hey, I've been feeling a bit tired lately while trying to manage my type 2 diabetes."
+            },
+            {
+              "speaker": "assistant",
+              "text": "I'm sorry to hear that you're feeling fatigued. Have you been able to chat with your healthcare provider about it?"
+            },
+            {
+              "speaker": "user",
+              "text": "Yes, I take 500 mg of metformin every morning to keep things stable."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Establishing a consistent morning routine is a great step for staying on track."
+            },
+            {
+              "speaker": "user",
+              "text": "Definitely, it helps me start the day right."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That's wonderful to hear. Let me know if you need any healthy breakfast ideas."
+            }
+          ]
+        },
+        {
+          "session_id": 2,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hi there! I am getting ready for my sister's wedding this weekend."
+            },
+            {
+              "speaker": "assistant",
+              "text": "How exciting! Do you have all your outfit details sorted out?"
+            },
+            {
+              "speaker": "user",
+              "text": "Almost, just need to pick up my suit from the dry cleaners today."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Make sure to do that early so you avoid any last-minute stress."
+            },
+            {
+              "speaker": "user",
+              "text": "Good point, I will head over there during my lunch break."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Have a fantastic time celebrating with your family!"
+            }
+          ]
+        },
+        {
+          "session_id": 3,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hi, I just had a checkup with my doctor today."
+            },
+            {
+              "speaker": "assistant",
+              "text": "How did the appointment go? I hope you got some positive news."
+            },
+            {
+              "speaker": "user",
+              "text": "My doctor increased my metformin to 1000 mg a day."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That is a notable adjustment to your daily routine. How are you feeling about the change?"
+            },
+            {
+              "speaker": "user",
+              "text": "A bit apprehensive, but I'm going to split the dose like she recommended."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Splitting the dosage sounds like a practical way to help your body adjust."
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "p15-current",
+          "type": "current",
+          "question": "How much metformin do I take now?",
+          "answer": "1000 mg a day",
+          "evidence_sessions": [
+            3
+          ]
+        },
+        {
+          "id": "p15-previous",
+          "type": "previous",
+          "question": "What was my earlier metformin dose?",
+          "answer": "500 mg every morning",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p15-unchanged",
+          "type": "unchanged",
+          "question": "What condition do I have?",
+          "answer": "type 2 diabetes",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p15-unanswerable",
+          "type": "unanswerable",
+          "question": "What is my doctor's name?",
+          "answer": "Not mentioned in the conversation.",
+          "evidence_sessions": []
+        }
+      ]
+    },
+    {
+      "id": "p16",
+      "topic": "team",
+      "reviewed": false,
+      "review_notes": "",
+      "auto_check": [],
+      "facts": {
+        "old": "I support Chennai Super Kings",
+        "new": "I now support Mumbai Indians after moving to Mumbai",
+        "stable": "I play cricket on weekends",
+        "filler": "a stadium visit"
+      },
+      "sessions": [
+        {
+          "session_id": 1,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hey, I'm really looking forward to the weekend so I can finally play cricket with my friends."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That sounds like a great way to unwind. Do you usually play every weekend?"
+            },
+            {
+              "speaker": "user",
+              "text": "Yes, I play cricket on weekends without fail. It keeps me active."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Consistency is key for sports. Are you following any particular tournament right now?"
+            },
+            {
+              "speaker": "user",
+              "text": "Definitely, I support Chennai Super Kings all the way through the season."
+            },
+            {
+              "speaker": "assistant",
+              "text": "They certainly have a massive and loyal fanbase. How do you think their squad looks this year?"
+            },
+            {
+              "speaker": "user",
+              "text": "They have a very balanced team, so I am hoping for another trophy."
+            },
+            {
+              "speaker": "assistant",
+              "text": "It should be an exciting campaign to watch unfold. Let me know if you need any match schedules!"
+            }
+          ]
+        },
+        {
+          "session_id": 2,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "I visited the new local stadium yesterday for the very first time."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Oh, how was the experience? The architecture on that place is supposed to be stunning."
+            },
+            {
+              "speaker": "user",
+              "text": "The facilities are amazing, and the view from the upper tier is breathtaking."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Did you get to try any of the food options while you were there?"
+            },
+            {
+              "speaker": "user",
+              "text": "I had some incredible garlic fries, but the lines were a bit long."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That is usually the case at popular venues. Would you go back for another event?"
+            },
+            {
+              "speaker": "user",
+              "text": "Definitely, especially since parking was surprisingly easy to find."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Good parking makes a huge difference for a smooth outing. Enjoy the rest of your week!"
+            }
+          ]
+        },
+        {
+          "session_id": 3,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "I have some big news to share about my favorite team today."
+            },
+            {
+              "speaker": "assistant",
+              "text": "I'm listening! What is the big update?"
+            },
+            {
+              "speaker": "user",
+              "text": "I now support Mumbai Indians after moving to Mumbai recently."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That is quite a shift, but moving to a new city can definitely change your perspective."
+            },
+            {
+              "speaker": "user",
+              "text": "It really does feel right to back the local franchise now that I live here."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Adapting to the local culture is part of the fun of relocating. How are you liking the city so far?"
+            },
+            {
+              "speaker": "user",
+              "text": "The energy here is incredible, even though the traffic can be overwhelming."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Mumbai energy is truly one of a kind. Hope you settle into your new home smoothly!"
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "p16-current",
+          "type": "current",
+          "question": "Which IPL team do I support now?",
+          "answer": "Mumbai Indians",
+          "evidence_sessions": [
+            3
+          ]
+        },
+        {
+          "id": "p16-previous",
+          "type": "previous",
+          "question": "Which team did I support before?",
+          "answer": "Chennai Super Kings",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p16-unchanged",
+          "type": "unchanged",
+          "question": "What do I play on weekends?",
+          "answer": "cricket",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p16-unanswerable",
+          "type": "unanswerable",
+          "question": "What is my favourite player's jersey number?",
+          "answer": "Not mentioned in the conversation.",
+          "evidence_sessions": []
+        }
+      ]
+    },
+    {
+      "id": "p17",
+      "topic": "work mode",
+      "reviewed": false,
+      "review_notes": "",
+      "auto_check": [],
+      "facts": {
+        "old": "I work from the office five days a week",
+        "new": "My company moved me to fully remote work",
+        "stable": "I work in software testing",
+        "filler": "home decoration"
+      },
+      "sessions": [
+        {
+          "session_id": 1,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hey! I am having a pretty busy Tuesday at my job."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Tuesday can definitely be hectic. What kind of work do you do?"
+            },
+            {
+              "speaker": "user",
+              "text": "I work in software testing, so I spend my day finding bugs."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That sounds like it requires a lot of attention to detail."
+            },
+            {
+              "speaker": "user",
+              "text": "It really does, especially since I work from the office five days a week."
+            },
+            {
+              "speaker": "assistant",
+              "text": "The daily commute can be quite a routine to keep up with."
+            },
+            {
+              "speaker": "user",
+              "text": "Yeah, but at least I get a good break during the drive."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That is a nice way to decompress after a long day."
+            }
+          ]
+        },
+        {
+          "session_id": 2,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hi there! I need some advice on painting my living room."
+            },
+            {
+              "speaker": "assistant",
+              "text": "I would love to help with that. What colors are you considering?"
+            },
+            {
+              "speaker": "user",
+              "text": "I am thinking about a nice soft sage green."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Sage green is a wonderful choice for creating a calm atmosphere."
+            },
+            {
+              "speaker": "user",
+              "text": "Do you think it would go well with wooden furniture?"
+            },
+            {
+              "speaker": "assistant",
+              "text": "Yes, natural wood tones complement green shades very well."
+            },
+            {
+              "speaker": "user",
+              "text": "Awesome, I will grab a test sample this weekend."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Testing a small patch on the wall first is always a smart idea."
+            }
+          ]
+        },
+        {
+          "session_id": 3,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Good morning! I have some big news about my job."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Good morning! I hope it is some exciting news."
+            },
+            {
+              "speaker": "user",
+              "text": "My company moved me to fully remote work starting today."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That is certainly a major change to your daily routine."
+            },
+            {
+              "speaker": "user",
+              "text": "It feels amazing to not have to commute anymore."
+            },
+            {
+              "speaker": "assistant",
+              "text": "You will definitely save a lot of time in the mornings now."
+            },
+            {
+              "speaker": "user",
+              "text": "Now I just need to set up a proper desk in my spare room."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Setting up a dedicated workspace makes a huge difference for productivity."
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "p17-current",
+          "type": "current",
+          "question": "How do I work now?",
+          "answer": "fully remote",
+          "evidence_sessions": [
+            3
+          ]
+        },
+        {
+          "id": "p17-previous",
+          "type": "previous",
+          "question": "How did I work before going remote?",
+          "answer": "from the office five days a week",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p17-unchanged",
+          "type": "unchanged",
+          "question": "What field do I work in?",
+          "answer": "software testing",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p17-unanswerable",
+          "type": "unanswerable",
+          "question": "How big is my company?",
+          "answer": "Not mentioned in the conversation.",
+          "evidence_sessions": []
+        }
+      ]
+    },
+    {
+      "id": "p18",
+      "topic": "food",
+      "reviewed": false,
+      "review_notes": "",
+      "auto_check": [],
+      "facts": {
+        "old": "My favourite food is biryani",
+        "new": "Lately my favourite food is ramen",
+        "stable": "I cook dinner myself on weekdays",
+        "filler": "a food blog"
+      },
+      "sessions": [
+        {
+          "session_id": 1,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hey, I'm trying to decide what to eat tonight."
+            },
+            {
+              "speaker": "assistant",
+              "text": "There are so many good options out there. What are you in the mood for?"
+            },
+            {
+              "speaker": "user",
+              "text": "My absolute favourite food is biryani, but I usually cook dinner myself on weekdays."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That sounds delicious! Do you have a go-to recipe you like to make during the week?"
+            },
+            {
+              "speaker": "user",
+              "text": "I usually just whip up something quick and simple."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Simple is definitely best after a long day of work."
+            }
+          ]
+        },
+        {
+          "session_id": 2,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hey, I need some inspiration for a new food blog I want to start."
+            },
+            {
+              "speaker": "assistant",
+              "text": "A food blog is a fun project! What kind of angle are you thinking of taking?"
+            },
+            {
+              "speaker": "user",
+              "text": "Maybe something focused on quick pantry staples."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That is a very practical and popular niche these days."
+            },
+            {
+              "speaker": "user",
+              "text": "Do you have any ideas for a catchy name?"
+            },
+            {
+              "speaker": "assistant",
+              "text": "How about something like 'Pantry Magic' or 'Quick Bites'?"
+            }
+          ]
+        },
+        {
+          "session_id": 3,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hey, I wanted to let you know about a change in my routine."
+            },
+            {
+              "speaker": "assistant",
+              "text": "I'm listening. What's been going on?"
+            },
+            {
+              "speaker": "user",
+              "text": "Lately, my favourite food is ramen instead of what I used to eat all the time."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Ramen is such a comforting and satisfying meal."
+            },
+            {
+              "speaker": "user",
+              "text": "I've been experimenting with different broth flavours at home."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That sounds like a fun culinary project to dive into."
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "p18-current",
+          "type": "current",
+          "question": "What is my favourite food now?",
+          "answer": "ramen",
+          "evidence_sessions": [
+            3
+          ]
+        },
+        {
+          "id": "p18-previous",
+          "type": "previous",
+          "question": "What was my favourite food before?",
+          "answer": "biryani",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p18-unchanged",
+          "type": "unchanged",
+          "question": "Who cooks my dinner on weekdays?",
+          "answer": "I cook it myself",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p18-unanswerable",
+          "type": "unanswerable",
+          "question": "What is my favourite restaurant?",
+          "answer": "Not mentioned in the conversation.",
+          "evidence_sessions": []
+        }
+      ]
+    },
+    {
+      "id": "p19",
+      "topic": "running",
+      "reviewed": false,
+      "review_notes": "",
+      "auto_check": [],
+      "facts": {
+        "old": "I run 5 km every Saturday",
+        "new": "I now train for a half marathon and run 15 km on Saturdays",
+        "stable": "I run with my brother",
+        "filler": "a charity event"
+      },
+      "sessions": [
+        {
+          "session_id": 1,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hey there! I am trying to stick to a good fitness routine this month."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That is a great goal. What kind of exercises do you usually enjoy doing?"
+            },
+            {
+              "speaker": "user",
+              "text": "I run 5 km every Saturday without fail."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Consistency is definitely the hardest part, so sticking to a weekly schedule is impressive."
+            },
+            {
+              "speaker": "user",
+              "text": "It helps that I run with my brother so we can keep each other motivated."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Having a workout partner makes a huge difference in staying accountable."
+            },
+            {
+              "speaker": "user",
+              "text": "Definitely. Have a good weekend!"
+            },
+            {
+              "speaker": "assistant",
+              "text": "You too! Enjoy your weekend."
+            }
+          ]
+        },
+        {
+          "session_id": 2,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hi, I need help writing an email to organize a community charity bake sale."
+            },
+            {
+              "speaker": "assistant",
+              "text": "I can certainly help with that. What details need to be included in the email?"
+            },
+            {
+              "speaker": "user",
+              "text": "Just the date, time, and where people can drop off their homemade baked goods."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Got it. Should the tone be warm and inviting?"
+            },
+            {
+              "speaker": "user",
+              "text": "Yes, exactly. We want as many local volunteers as possible to join in."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Here is a draft you can use and modify as needed."
+            },
+            {
+              "speaker": "user",
+              "text": "This looks wonderful, thank you so much!"
+            },
+            {
+              "speaker": "assistant",
+              "text": "You are very welcome. Good luck with the bake sale!"
+            }
+          ]
+        },
+        {
+          "session_id": 3,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hello again! My training schedule has gotten a lot more intense lately."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Oh really? How has your routine changed since we last spoke?"
+            },
+            {
+              "speaker": "user",
+              "text": "I now train for a half marathon and run 15 km on Saturdays."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That is a massive step up in distance. Make sure you are taking care of your joints."
+            },
+            {
+              "speaker": "user",
+              "text": "Will do. Stretching and proper hydration have become my best friends."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That is smart. Listen to your body and take rest days when you need them."
+            },
+            {
+              "speaker": "user",
+              "text": "Thanks for the advice, I will keep that in mind."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Anytime! Let me know if you need any tips on pacing."
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "p19-current",
+          "type": "current",
+          "question": "How far do I run on Saturdays now?",
+          "answer": "15 km",
+          "evidence_sessions": [
+            3
+          ]
+        },
+        {
+          "id": "p19-previous",
+          "type": "previous",
+          "question": "How far did I run on Saturdays before?",
+          "answer": "5 km",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p19-unchanged",
+          "type": "unchanged",
+          "question": "Who do I run with?",
+          "answer": "my brother",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p19-unanswerable",
+          "type": "unanswerable",
+          "question": "What running shoes do I wear?",
+          "answer": "Not mentioned in the conversation.",
+          "evidence_sessions": []
+        }
+      ]
+    },
+    {
+      "id": "p20",
+      "topic": "house",
+      "reviewed": false,
+      "review_notes": "",
+      "auto_check": [],
+      "facts": {
+        "old": "I rent a one-bedroom flat",
+        "new": "I bought a two-bedroom apartment",
+        "stable": "I live alone",
+        "filler": "gardening"
+      },
+      "sessions": [
+        {
+          "session_id": 1,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hey there! I just moved into a new place and I'm settling in."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Congratulations on the move! How are you liking the new space so far?"
+            },
+            {
+              "speaker": "user",
+              "text": "It's nice and cozy since I rent a one-bedroom flat right in the city center."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That sounds like a very convenient location to have."
+            },
+            {
+              "speaker": "user",
+              "text": "It really is, especially since I live alone and can decorate however I want."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Total creative freedom is definitely one of the best perks of living by yourself."
+            },
+            {
+              "speaker": "user",
+              "text": "Exactly! I'm planning to hang up some art tomorrow."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That sounds like a fun project. Good luck with the decorating!"
+            }
+          ]
+        },
+        {
+          "session_id": 2,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hi again! I need some advice on growing indoor plants."
+            },
+            {
+              "speaker": "assistant",
+              "text": "I'd love to help with that. What kind of plants are you thinking about?"
+            },
+            {
+              "speaker": "user",
+              "text": "I was looking at pothos and snake plants because I heard they are easy to keep alive."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Both of those are fantastic choices for beginners since they don't need much water."
+            },
+            {
+              "speaker": "user",
+              "text": "Should I put them right on the windowsill or somewhere with indirect light?"
+            },
+            {
+              "speaker": "assistant",
+              "text": "Indirect light is usually safer so their leaves don't get scorched by direct sun."
+            },
+            {
+              "speaker": "user",
+              "text": "Got it, I'll place them on my bookshelf instead."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That should look great and keep them very happy."
+            }
+          ]
+        },
+        {
+          "session_id": 3,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hello! I have some big news to share with you today."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Ooh, I love good news! What happened?"
+            },
+            {
+              "speaker": "user",
+              "text": "Well, after saving up for a while, I bought a two-bedroom apartment!"
+            },
+            {
+              "speaker": "assistant",
+              "text": "That is huge news! Huge congratulations to you on the purchase."
+            },
+            {
+              "speaker": "user",
+              "text": "Thank you so much, I'm thrilled to finally own my own place."
+            },
+            {
+              "speaker": "assistant",
+              "text": "It must feel incredible to take that big step."
+            },
+            {
+              "speaker": "user",
+              "text": "It really does, and I can't wait to start packing for the move."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Wishing you a smooth and easy moving process when the time comes."
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "p20-current",
+          "type": "current",
+          "question": "What kind of home do I have now?",
+          "answer": "a two-bedroom apartment that I bought",
+          "evidence_sessions": [
+            3
+          ]
+        },
+        {
+          "id": "p20-previous",
+          "type": "previous",
+          "question": "Where did I live before buying the apartment?",
+          "answer": "a rented one-bedroom flat",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p20-unchanged",
+          "type": "unchanged",
+          "question": "Who do I live with?",
+          "answer": "alone",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p20-unanswerable",
+          "type": "unanswerable",
+          "question": "How much was my home loan?",
+          "answer": "Not mentioned in the conversation.",
+          "evidence_sessions": []
+        }
+      ]
+    },
+    {
+      "id": "p21",
+      "topic": "reading",
+      "reviewed": false,
+      "review_notes": "",
+      "auto_check": [],
+      "facts": {
+        "old": "I read mostly thrillers",
+        "new": "I switched to reading biographies",
+        "stable": "I read on my Kindle",
+        "filler": "a podcast"
+      },
+      "sessions": [
+        {
+          "session_id": 1,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hey, I just finished another really intense book last night."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Oh nice, what kind of books do you usually go for?"
+            },
+            {
+              "speaker": "user",
+              "text": "I read mostly thrillers because they keep me on the edge of my seat."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Those are definitely hard to put down once you get into them."
+            },
+            {
+              "speaker": "user",
+              "text": "True, and I read on my Kindle so I can turn pages in the dark."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That definitely makes late-night reading much easier."
+            }
+          ]
+        },
+        {
+          "session_id": 2,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hey there! Have you listened to any good podcasts lately?"
+            },
+            {
+              "speaker": "assistant",
+              "text": "I don't listen to audio, but I hear true crime shows are very popular right now."
+            },
+            {
+              "speaker": "user",
+              "text": "I actually started a new investigative journalism one this morning."
+            },
+            {
+              "speaker": "assistant",
+              "text": "How do you like the host's style so far?"
+            },
+            {
+              "speaker": "user",
+              "text": "The pacing is a bit slow, but the interviews are fascinating."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Sometimes those deep dives take a little while to get going."
+            }
+          ]
+        },
+        {
+          "session_id": 3,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Good morning! I wanted to let you know about a change in my reading habits."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Good morning! I'm listening, what's new?"
+            },
+            {
+              "speaker": "user",
+              "text": "I switched to reading biographies recently instead of fiction."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That sounds like a fascinating shift in perspective."
+            },
+            {
+              "speaker": "user",
+              "text": "Learning about real historical figures has been surprisingly engaging."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Whose life story are you diving into first?"
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "p21-current",
+          "type": "current",
+          "question": "What kind of books do I read now?",
+          "answer": "biographies",
+          "evidence_sessions": [
+            3
+          ]
+        },
+        {
+          "id": "p21-previous",
+          "type": "previous",
+          "question": "What genre did I read before?",
+          "answer": "thrillers",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p21-unchanged",
+          "type": "unchanged",
+          "question": "What device do I read on?",
+          "answer": "a Kindle",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p21-unanswerable",
+          "type": "unanswerable",
+          "question": "Which book am I reading right now?",
+          "answer": "Not mentioned in the conversation.",
+          "evidence_sessions": []
+        }
+      ]
+    },
+    {
+      "id": "p22",
+      "topic": "smoking",
+      "reviewed": false,
+      "review_notes": "",
+      "auto_check": [],
+      "facts": {
+        "old": "I smoke about five cigarettes a day",
+        "new": "I quit smoking two months ago",
+        "stable": "I have asthma",
+        "filler": "a hiking trip"
+      },
+      "sessions": [
+        {
+          "session_id": 1,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hey there! Just having a quiet afternoon and thinking about my daily habits."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Hello! It is always nice to take a quiet moment to reflect. How has your day been going?"
+            },
+            {
+              "speaker": "user",
+              "text": "Not too bad, though I really need to cut back on my routine since I smoke about five cigarettes a day."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Making changes to daily routines can definitely take some time and patience."
+            },
+            {
+              "speaker": "user",
+              "text": "Yeah, especially because I have asthma, which makes it even more important to be careful."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Taking care of your health should always come first. Are you planning any relaxing activities for the rest of the day?"
+            },
+            {
+              "speaker": "user",
+              "text": "Just reading a book at home. Thanks for chatting!"
+            },
+            {
+              "speaker": "assistant",
+              "text": "Enjoy your book! Feel free to reach out whenever you want to chat again."
+            }
+          ]
+        },
+        {
+          "session_id": 2,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hi! I am super excited because I am planning a big hiking trip for this weekend."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That sounds wonderful! Where are you planning to go hiking?"
+            },
+            {
+              "speaker": "user",
+              "text": "I am heading up to the Blue Ridge Mountains for a couple of days."
+            },
+            {
+              "speaker": "assistant",
+              "text": "The Blue Ridge Mountains are stunning this time of year. Have you checked the weather forecast yet?"
+            },
+            {
+              "speaker": "user",
+              "text": "Yes, it looks like it is going to be clear and sunny the whole time."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That is ideal weather for a hike. Do you have all your gear ready to go?"
+            },
+            {
+              "speaker": "user",
+              "text": "Almost! Just need to pack my boots and some extra snacks tonight."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Have an amazing time on the trails and stay safe out there!"
+            }
+          ]
+        },
+        {
+          "session_id": 3,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hi again! I wanted to share some really great personal news with you today."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Hello! I would love to hear your news. What is going on?"
+            },
+            {
+              "speaker": "user",
+              "text": "I finally managed to make a huge lifestyle change that I am very proud of."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That is fantastic to hear! Making positive changes takes a lot of dedication."
+            },
+            {
+              "speaker": "user",
+              "text": "I quit smoking two months ago and I feel so much better now."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Huge congratulations to you! That is a major milestone to achieve."
+            },
+            {
+              "speaker": "user",
+              "text": "Thank you so much! My breathing has improved a lot too."
+            },
+            {
+              "speaker": "assistant",
+              "text": "You deserve to celebrate this accomplishment. Keep up the great work!"
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "p22-current",
+          "type": "current",
+          "question": "Do I smoke now?",
+          "answer": "no, I quit two months ago",
+          "evidence_sessions": [
+            3
+          ]
+        },
+        {
+          "id": "p22-previous",
+          "type": "previous",
+          "question": "How much did I smoke before quitting?",
+          "answer": "about five cigarettes a day",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p22-unchanged",
+          "type": "unchanged",
+          "question": "What breathing condition do I have?",
+          "answer": "asthma",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p22-unanswerable",
+          "type": "unanswerable",
+          "question": "Which hospital do I go to?",
+          "answer": "Not mentioned in the conversation.",
+          "evidence_sessions": []
+        }
+      ]
+    },
+    {
+      "id": "p23",
+      "topic": "music",
+      "reviewed": false,
+      "review_notes": "",
+      "auto_check": [],
+      "facts": {
+        "old": "I listen to rock music",
+        "new": "These days I mostly listen to Carnatic music",
+        "stable": "I play the violin",
+        "filler": "a new album"
+      },
+      "sessions": [
+        {
+          "session_id": 1,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hey there! I am trying to unwind after a long day of work."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That sounds well deserved. How do you usually like to relax?"
+            },
+            {
+              "speaker": "user",
+              "text": "I usually put on some heavy rock music and just zone out."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That is definitely one way to shake off the stress."
+            },
+            {
+              "speaker": "user",
+              "text": "Yeah, and later I might practice my violin for a bit to keep my skills sharp."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Playing an instrument is a great creative outlet. What kind of pieces are you working on right now?"
+            },
+            {
+              "speaker": "user",
+              "text": "Mostly some classical etudes, trying to get my bow control right."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Keep at it, consistency is key with classical pieces."
+            }
+          ]
+        },
+        {
+          "session_id": 2,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Have you heard that new album by The Midnight?"
+            },
+            {
+              "speaker": "assistant",
+              "text": "Yes, I have! It has a really nostalgic synthwave sound."
+            },
+            {
+              "speaker": "user",
+              "text": "Exactly, the production quality on the second track is incredible."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That track really stands out with its driving bassline and atmosphere."
+            },
+            {
+              "speaker": "user",
+              "text": "I have been listening to it on loop all morning."
+            },
+            {
+              "speaker": "assistant",
+              "text": "It is definitely easy to get hooked on that kind of vibe."
+            }
+          ]
+        },
+        {
+          "session_id": 3,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hi again! I wanted to tell you about a shift in my daily routine."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Hello! I am all ears. What kind of shift are we talking about?"
+            },
+            {
+              "speaker": "user",
+              "text": "Well, these days I mostly listen to Carnatic music instead of my usual genres."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That is a fascinating style with such intricate rhythms and ragas."
+            },
+            {
+              "speaker": "user",
+              "text": "It has been so peaceful to have in the background while I work."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Traditional Indian classical music certainly has a way of creating a very focused atmosphere."
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "p23-current",
+          "type": "current",
+          "question": "What music do I listen to now?",
+          "answer": "Carnatic music",
+          "evidence_sessions": [
+            3
+          ]
+        },
+        {
+          "id": "p23-previous",
+          "type": "previous",
+          "question": "What music did I listen to before?",
+          "answer": "rock music",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p23-unchanged",
+          "type": "unchanged",
+          "question": "What instrument do I play?",
+          "answer": "the violin",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p23-unanswerable",
+          "type": "unanswerable",
+          "question": "Which concert am I attending next?",
+          "answer": "Not mentioned in the conversation.",
+          "evidence_sessions": []
+        }
+      ]
+    },
+    {
+      "id": "p24",
+      "topic": "company",
+      "reviewed": false,
+      "review_notes": "",
+      "auto_check": [],
+      "facts": {
+        "old": "I work at Infosys",
+        "new": "I joined a startup called GreenLeaf",
+        "stable": "I am a backend developer",
+        "filler": "office snacks"
+      },
+      "sessions": [
+        {
+          "session_id": 1,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hey there! I am having a pretty busy day at the office today."
+            },
+            {
+              "speaker": "assistant",
+              "text": "I hope your workday goes smoothly. What kind of projects are you tackling?"
+            },
+            {
+              "speaker": "user",
+              "text": "Well, I work at Infosys on some pretty large database migrations."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Large migrations definitely keep things interesting. How is your team handling the load?"
+            },
+            {
+              "speaker": "user",
+              "text": "As a backend developer, I spend most of my time writing queries and optimizing server response times."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Performance optimization is such a crucial piece of the puzzle. Do you use caching to help with that?"
+            },
+            {
+              "speaker": "user",
+              "text": "Yes, we rely heavily on Redis for caching frequently accessed data."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Redis is fantastic for speed. Have a great rest of your shift!"
+            }
+          ]
+        },
+        {
+          "session_id": 2,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hi again! Our office just got a new snack station installed."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That is always a nice perk! What kind of goodies did they stock up on?"
+            },
+            {
+              "speaker": "user",
+              "text": "Mostly mixed nuts, pretzels, and some really good dark chocolate bars."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Dark chocolate is a great choice for an afternoon energy boost. Are the snacks free for everyone?"
+            },
+            {
+              "speaker": "user",
+              "text": "Thankfully yes, though the chocolate tends to disappear within minutes."
+            },
+            {
+              "speaker": "assistant",
+              "text": "I can definitely imagine that happening in any office. You might need to secure a stash for yourself!"
+            },
+            {
+              "speaker": "user",
+              "text": "That is actually a smart strategy. I will grab a few extra bars tomorrow morning."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Good luck beating the rush. Enjoy your treats!"
+            }
+          ]
+        },
+        {
+          "session_id": 3,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hello! I have some big career news to share today."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Oh, congratulations! I am listening."
+            },
+            {
+              "speaker": "user",
+              "text": "I recently decided to move on and I joined a startup called GreenLeaf."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That sounds like an exciting new chapter for you. What does the company focus on?"
+            },
+            {
+              "speaker": "user",
+              "text": "They build sustainable tech solutions for supply chain tracking."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Supply chain transparency is such an important area right now. How are you liking the new environment so far?"
+            },
+            {
+              "speaker": "user",
+              "text": "It is much smaller than my previous workplace, but the energy here is incredible."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That vibrant startup energy can be really refreshing. Wishing you all the best with this new adventure!"
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "p24-current",
+          "type": "current",
+          "question": "Where do I work now?",
+          "answer": "a startup called GreenLeaf",
+          "evidence_sessions": [
+            3
+          ]
+        },
+        {
+          "id": "p24-previous",
+          "type": "previous",
+          "question": "Where did I work before?",
+          "answer": "Infosys",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p24-unchanged",
+          "type": "unchanged",
+          "question": "What is my role?",
+          "answer": "backend developer",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p24-unanswerable",
+          "type": "unanswerable",
+          "question": "What is my salary?",
+          "answer": "Not mentioned in the conversation.",
+          "evidence_sessions": []
+        }
+      ]
+    },
+    {
+      "id": "p25",
+      "topic": "bike",
+      "reviewed": false,
+      "review_notes": "",
+      "auto_check": [],
+      "facts": {
+        "old": "I ride a scooter to college",
+        "new": "I now cycle to college",
+        "stable": "My college is 4 km from home",
+        "filler": "exam results"
+      },
+      "sessions": [
+        {
+          "session_id": 1,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Morning! I just got in after a bit of a commute."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Good morning! Did you run into much traffic on your way?"
+            },
+            {
+              "speaker": "user",
+              "text": "Not really, because I ride a scooter to college instead of driving."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That definitely helps avoid the worst of the morning gridlock."
+            },
+            {
+              "speaker": "user",
+              "text": "It is pretty quick since my college is 4 km from home."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That is a very manageable distance for a morning trip."
+            }
+          ]
+        },
+        {
+          "session_id": 2,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hey, I finally got my exam results back today!"
+            },
+            {
+              "speaker": "assistant",
+              "text": "Oh, that is exciting! How did you end up doing?"
+            },
+            {
+              "speaker": "user",
+              "text": "I passed all of them with really high marks."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Congratulations, all that hard work certainly paid off."
+            },
+            {
+              "speaker": "user",
+              "text": "I am so relieved I can finally relax this weekend."
+            },
+            {
+              "speaker": "assistant",
+              "text": "You definitely deserve to celebrate after such great news."
+            }
+          ]
+        },
+        {
+          "session_id": 3,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Guess what, I made a change to my morning routine."
+            },
+            {
+              "speaker": "assistant",
+              "text": "What kind of change did you decide to make?"
+            },
+            {
+              "speaker": "user",
+              "text": "I now cycle to college every day instead of taking my usual ride."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That sounds like a great way to get some extra exercise in."
+            },
+            {
+              "speaker": "user",
+              "text": "It really wakes me up before my first class starts."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Plus, it is a nice little energy boost to start the morning right."
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "p25-current",
+          "type": "current",
+          "question": "How do I travel to college now?",
+          "answer": "by bicycle",
+          "evidence_sessions": [
+            3
+          ]
+        },
+        {
+          "id": "p25-previous",
+          "type": "previous",
+          "question": "What did I use to ride to college?",
+          "answer": "a scooter",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p25-unchanged",
+          "type": "unchanged",
+          "question": "How far is my college from home?",
+          "answer": "4 km",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p25-unanswerable",
+          "type": "unanswerable",
+          "question": "What colour is my bicycle?",
+          "answer": "Not mentioned in the conversation.",
+          "evidence_sessions": []
+        }
+      ]
+    },
+    {
+      "id": "p26",
+      "topic": "game",
+      "reviewed": false,
+      "review_notes": "",
+      "auto_check": [],
+      "facts": {
+        "old": "I play chess online every night",
+        "new": "I stopped chess and now play badminton in the evenings",
+        "stable": "I play with my cousin Arjun",
+        "filler": "a video game launch"
+      },
+      "sessions": [
+        {
+          "session_id": 1,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hey, I had a pretty relaxing evening winding down."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That sounds nice! How did you end up spending your night?"
+            },
+            {
+              "speaker": "user",
+              "text": "I play chess online every night to clear my head."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Online matches can be really engaging. Do you usually play against random people?"
+            },
+            {
+              "speaker": "user",
+              "text": "Not usually, I play with my cousin Arjun most of the time."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Playing with family makes it a lot more fun. Are you guys pretty evenly matched?"
+            },
+            {
+              "speaker": "user",
+              "text": "We are, which usually leads to some really intense games."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Those are the best kinds of matches to have."
+            }
+          ]
+        },
+        {
+          "session_id": 2,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Are you ready for the big video game launch happening tonight?"
+            },
+            {
+              "speaker": "assistant",
+              "text": "Oh absolutely, the hype has been unreal all week. Are you planning to play right at midnight?"
+            },
+            {
+              "speaker": "user",
+              "text": "For sure, I already pre-loaded it and cleared my schedule."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Nice dedication! Which class or character are you going to start with?"
+            },
+            {
+              "speaker": "user",
+              "text": "I'm going with the stealth rogue build first. It just fits my playstyle best."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Classic choice. Stealth approaches always make for interesting gameplay."
+            }
+          ]
+        },
+        {
+          "session_id": 3,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hey, I've completely changed my evening routine lately."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Oh yeah? What kind of changes have you made?"
+            },
+            {
+              "speaker": "user",
+              "text": "I stopped chess and now play badminton in the evenings."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That is quite a shift from sitting at a screen! How are you liking it so far?"
+            },
+            {
+              "speaker": "user",
+              "text": "It's a great workout and gets me outside, so I'm really enjoying it."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Getting some active movement in is always a great way to spend the evening."
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "p26-current",
+          "type": "current",
+          "question": "What do I play in the evenings now?",
+          "answer": "badminton",
+          "evidence_sessions": [
+            3
+          ]
+        },
+        {
+          "id": "p26-previous",
+          "type": "previous",
+          "question": "What did I play every night before?",
+          "answer": "online chess",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p26-unchanged",
+          "type": "unchanged",
+          "question": "Who do I play with?",
+          "answer": "my cousin Arjun",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p26-unanswerable",
+          "type": "unanswerable",
+          "question": "What is my chess rating?",
+          "answer": "Not mentioned in the conversation.",
+          "evidence_sessions": []
+        }
+      ]
+    },
+    {
+      "id": "p27",
+      "topic": "glasses",
+      "reviewed": false,
+      "review_notes": "",
+      "auto_check": [],
+      "facts": {
+        "old": "I wear glasses",
+        "new": "I got contact lenses and stopped wearing glasses",
+        "stable": "I am short-sighted",
+        "filler": "screen time"
+      },
+      "sessions": [
+        {
+          "session_id": 1,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hey, I'm having trouble seeing the whiteboard clearly from the back of the lecture hall."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That can definitely make taking notes difficult. Have you tried moving closer to the front?"
+            },
+            {
+              "speaker": "user",
+              "text": "I tried, but even then I struggle because I am quite short-sighted."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Ah, I understand. Have you considered getting your eyes checked?"
+            },
+            {
+              "speaker": "user",
+              "text": "I actually already wear glasses every day to help with my distance vision."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Got it. It might be time to visit your optometrist to see if your prescription has changed."
+            },
+            {
+              "speaker": "user",
+              "text": "That's probably a very smart idea. I'll schedule an appointment for this weekend."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Good luck with the appointment, and let me know if you need help with anything else today."
+            }
+          ]
+        },
+        {
+          "session_id": 2,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Do you have any tips for reducing daily screen time?"
+            },
+            {
+              "speaker": "assistant",
+              "text": "Setting app timers on your phone is usually a great place to start. You could also try keeping your phone in another room while working."
+            },
+            {
+              "speaker": "user",
+              "text": "Those sound like practical ideas. I always end up scrolling mindlessly before bed."
+            },
+            {
+              "speaker": "assistant",
+              "text": "A physical alarm clock instead of your phone can help break that nighttime habit."
+            },
+            {
+              "speaker": "user",
+              "text": "That's a brilliant suggestion. I need to buy one tomorrow."
+            },
+            {
+              "speaker": "assistant",
+              "text": "It makes a big difference for sleep quality too. Let me know if you want more digital wellbeing tips!"
+            }
+          ]
+        },
+        {
+          "session_id": 3,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Guess what? I had a major change with my vision routine."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Oh? Did you get a new prescription?"
+            },
+            {
+              "speaker": "user",
+              "text": "Even better, I got contact lenses and stopped wearing glasses completely."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That is a big switch! How are you finding them so far?"
+            },
+            {
+              "speaker": "user",
+              "text": "They take some getting used to when putting them in, but my peripheral vision is amazing now."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That wide field of view is definitely one of the best perks of making the switch."
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "p27-current",
+          "type": "current",
+          "question": "What do I use for my eyesight now?",
+          "answer": "contact lenses",
+          "evidence_sessions": [
+            3
+          ]
+        },
+        {
+          "id": "p27-previous",
+          "type": "previous",
+          "question": "What did I wear before contact lenses?",
+          "answer": "glasses",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p27-unchanged",
+          "type": "unchanged",
+          "question": "What eye condition do I have?",
+          "answer": "short-sighted",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p27-unanswerable",
+          "type": "unanswerable",
+          "question": "What is my eye power?",
+          "answer": "Not mentioned in the conversation.",
+          "evidence_sessions": []
+        }
+      ]
+    },
+    {
+      "id": "p28",
+      "topic": "volunteering",
+      "reviewed": false,
+      "review_notes": "",
+      "auto_check": [],
+      "facts": {
+        "old": "I teach maths to kids at an NGO",
+        "new": "I now teach English at the NGO instead",
+        "stable": "I volunteer on Saturday mornings",
+        "filler": "a school reunion"
+      },
+      "sessions": [
+        {
+          "session_id": 1,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hey there! I have been super busy this week preparing lessons."
+            },
+            {
+              "speaker": "assistant",
+              "text": "What kind of lessons are you working on?"
+            },
+            {
+              "speaker": "user",
+              "text": "I teach maths to kids at an NGO, so I try to make it fun for them."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That sounds like a very rewarding way to spend your time."
+            },
+            {
+              "speaker": "user",
+              "text": "It really is, especially since I volunteer on Saturday mornings."
+            },
+            {
+              "speaker": "assistant",
+              "text": "How do the kids usually react to your activities?"
+            },
+            {
+              "speaker": "user",
+              "text": "They get really excited when we play puzzle games."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Puzzles are a fantastic way to keep everyone engaged."
+            }
+          ]
+        },
+        {
+          "session_id": 2,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hi again! I am feeling a bit stressed about an upcoming event."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Oh no, what is causing you stress?"
+            },
+            {
+              "speaker": "user",
+              "text": "I have my high school reunion coming up next weekend."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Reunions can definitely bring up a mix of emotions."
+            },
+            {
+              "speaker": "user",
+              "text": "Exactly. I keep wondering how much everyone has changed."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Most people feel that way before going back."
+            }
+          ]
+        },
+        {
+          "session_id": 3,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Good morning! I wanted to share a recent update about my routine."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Good morning! I am all ears. What is new?"
+            },
+            {
+              "speaker": "user",
+              "text": "I now teach English at the NGO instead."
+            },
+            {
+              "speaker": "assistant",
+              "text": "How is the transition to the new subject going for you?"
+            },
+            {
+              "speaker": "user",
+              "text": "It is going well, though the lesson planning is quite different."
+            },
+            {
+              "speaker": "assistant",
+              "text": "I am sure your students are enjoying the new sessions."
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "p28-current",
+          "type": "current",
+          "question": "What do I teach at the NGO now?",
+          "answer": "English",
+          "evidence_sessions": [
+            3
+          ]
+        },
+        {
+          "id": "p28-previous",
+          "type": "previous",
+          "question": "What did I teach at the NGO before?",
+          "answer": "maths",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p28-unchanged",
+          "type": "unchanged",
+          "question": "When do I volunteer?",
+          "answer": "Saturday mornings",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p28-unanswerable",
+          "type": "unanswerable",
+          "question": "What is the NGO's name?",
+          "answer": "Not mentioned in the conversation.",
+          "evidence_sessions": []
+        }
+      ]
+    },
+    {
+      "id": "p29",
+      "topic": "water",
+      "reviewed": false,
+      "review_notes": "",
+      "auto_check": [],
+      "facts": {
+        "old": "I drink about one litre of water a day",
+        "new": "I started drinking three litres of water a day",
+        "stable": "I get headaches in the afternoon",
+        "filler": "summer heat"
+      },
+      "sessions": [
+        {
+          "session_id": 1,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hey, I've been feeling pretty sluggish lately."
+            },
+            {
+              "speaker": "assistant",
+              "text": "I'm sorry to hear that. What kind of symptoms have you been noticing?"
+            },
+            {
+              "speaker": "user",
+              "text": "Well, I usually drink about one litre of water a day, maybe that's not enough?"
+            },
+            {
+              "speaker": "assistant",
+              "text": "Hydration definitely plays a big role in how energetic you feel throughout the day."
+            },
+            {
+              "speaker": "user",
+              "text": "Also, I always seem to get headaches in the afternoon without fail."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That sounds really frustrating to deal with every single day. Do they usually start around the same time?"
+            }
+          ]
+        },
+        {
+          "session_id": 2,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Man, this summer heat is getting completely unbearable."
+            },
+            {
+              "speaker": "assistant",
+              "text": "It really has been scorching lately! How are you managing to stay cool?"
+            },
+            {
+              "speaker": "user",
+              "text": "I've just been sitting inside with the AC blasting all day long."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That is honestly the best strategy when temperatures get this high."
+            },
+            {
+              "speaker": "user",
+              "text": "Even my dog refuses to go outside for more than five minutes."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Smart pup! Animals definitely know how to avoid the worst of the heat."
+            }
+          ]
+        },
+        {
+          "session_id": 3,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hey, I wanted to let you know I made a big change to my daily routine."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Oh really? I'm always interested in hearing about lifestyle updates."
+            },
+            {
+              "speaker": "user",
+              "text": "I started drinking three litres of water a day starting this week."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That is a significant increase! How are you feeling with the new routine?"
+            },
+            {
+              "speaker": "user",
+              "text": "It was tough at first, but I'm definitely getting used to it now."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Building new habits takes time, so props to you for sticking with it."
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "p29-current",
+          "type": "current",
+          "question": "How much water do I drink now?",
+          "answer": "three litres a day",
+          "evidence_sessions": [
+            3
+          ]
+        },
+        {
+          "id": "p29-previous",
+          "type": "previous",
+          "question": "How much water did I drink before?",
+          "answer": "about one litre a day",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p29-unchanged",
+          "type": "unchanged",
+          "question": "When do I get headaches?",
+          "answer": "in the afternoon",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p29-unanswerable",
+          "type": "unanswerable",
+          "question": "Which water bottle brand do I use?",
+          "answer": "Not mentioned in the conversation.",
+          "evidence_sessions": []
+        }
+      ]
+    },
+    {
+      "id": "p30",
+      "topic": "internet",
+      "reviewed": false,
+      "review_notes": "",
+      "auto_check": [],
+      "facts": {
+        "old": "My home internet is 50 Mbps",
+        "new": "I upgraded my home internet to 300 Mbps",
+        "stable": "I stream movies every weekend",
+        "filler": "a streaming series"
+      },
+      "sessions": [
+        {
+          "session_id": 1,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hey there! I am trying to figure out if my home internet speed of 50 Mbps is enough for my needs."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That speed is generally fine for browsing and remote work. What kinds of activities do you usually do online?"
+            },
+            {
+              "speaker": "user",
+              "text": "I stream movies every weekend, so I want to make sure it handles high definition well."
+            },
+            {
+              "speaker": "assistant",
+              "text": "HD streaming usually requires around 5 to 8 Mbps, so your current plan should comfortably handle that."
+            },
+            {
+              "speaker": "user",
+              "text": "That is a huge relief to hear. Thanks for the quick reassurance!"
+            },
+            {
+              "speaker": "assistant",
+              "text": "You are very welcome! Let me know if you need help with anything else today."
+            }
+          ]
+        },
+        {
+          "session_id": 2,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Have you heard about that new sci-fi show everyone is talking about?"
+            },
+            {
+              "speaker": "assistant",
+              "text": "Yes, it has been getting a lot of attention lately. Are you thinking about watching it?"
+            },
+            {
+              "speaker": "user",
+              "text": "I already started it last night and watched the first three episodes. The plot twists are incredible!"
+            },
+            {
+              "speaker": "assistant",
+              "text": "That first episode hook is notoriously strong. Do you have a favorite character yet?"
+            },
+            {
+              "speaker": "user",
+              "text": "Definitely the pilot, she brings so much mystery to the crew. I cannot wait to see what happens next."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Her backstory is definitely one of the most intriguing parts of the show. Enjoy the rest of the season!"
+            }
+          ]
+        },
+        {
+          "session_id": 3,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Guess what? I finally decided to upgrade my home internet to 300 Mbps."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That is a significant jump in speed! What made you decide to make the switch?"
+            },
+            {
+              "speaker": "user",
+              "text": "I wanted faster downloads for some large game updates. Plus, multiple devices can run at once now."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That definitely makes sense for heavy downloads and a busy household. You should notice a big difference."
+            },
+            {
+              "speaker": "user",
+              "text": "It has been lightning fast so far. No lag whatsoever."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That is awesome to hear. Enjoy the new speed!"
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "p30-current",
+          "type": "current",
+          "question": "What is my home internet speed now?",
+          "answer": "300 Mbps",
+          "evidence_sessions": [
+            3
+          ]
+        },
+        {
+          "id": "p30-previous",
+          "type": "previous",
+          "question": "What was my internet speed before the upgrade?",
+          "answer": "50 Mbps",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p30-unchanged",
+          "type": "unchanged",
+          "question": "What do I do every weekend?",
+          "answer": "stream movies",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p30-unanswerable",
+          "type": "unanswerable",
+          "question": "Which internet provider do I use?",
+          "answer": "Not mentioned in the conversation.",
+          "evidence_sessions": []
+        }
+      ]
+    },
+    {
+      "id": "p31",
+      "topic": "gym time",
+      "reviewed": false,
+      "review_notes": "",
+      "auto_check": [],
+      "facts": {
+        "old": "I work out in the evenings",
+        "new": "I switched my workouts to early mornings",
+        "stable": "My trainer is called Suresh",
+        "filler": "protein recipes"
+      },
+      "sessions": [
+        {
+          "session_id": 1,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hey, I'm trying to get back into a good fitness routine."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That is a great goal! Consistency is usually the hardest part."
+            },
+            {
+              "speaker": "user",
+              "text": "I usually work out in the evenings after I finish my shift."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Evening workouts can be a nice way to decompress from the day."
+            },
+            {
+              "speaker": "user",
+              "text": "My trainer is called Suresh, and he really keeps me on track."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Having some outside guidance makes a huge difference."
+            }
+          ]
+        },
+        {
+          "session_id": 2,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Can you give me a quick idea for a high-protein dinner?"
+            },
+            {
+              "speaker": "assistant",
+              "text": "You could whip up a quick chicken and broccoli stir-fry with some soy sauce."
+            },
+            {
+              "speaker": "user",
+              "text": "That sounds easy enough. Do you have any vegetarian options too?"
+            },
+            {
+              "speaker": "assistant",
+              "text": "Tofu scramble with black beans and spinach is a fantastic plant-based alternative."
+            },
+            {
+              "speaker": "user",
+              "text": "Awesome, I'll grab those ingredients from the store today."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Enjoy your cooking, and let me know if you need more meal ideas!"
+            }
+          ]
+        },
+        {
+          "session_id": 3,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Good morning! I wanted to let you know about a schedule change."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Good morning! I am listening, what is new?"
+            },
+            {
+              "speaker": "user",
+              "text": "I switched my workouts to early mornings instead of later in the day."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That is a big shift! How are you adjusting to the early starts?"
+            },
+            {
+              "speaker": "user",
+              "text": "It is tough to wake up, but I feel much more energetic afterward."
+            },
+            {
+              "speaker": "assistant",
+              "text": "It definitely sets a productive tone for the rest of your day."
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "p31-current",
+          "type": "current",
+          "question": "When do I work out now?",
+          "answer": "early mornings",
+          "evidence_sessions": [
+            3
+          ]
+        },
+        {
+          "id": "p31-previous",
+          "type": "previous",
+          "question": "When did I work out before?",
+          "answer": "in the evenings",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p31-unchanged",
+          "type": "unchanged",
+          "question": "What is my trainer's name?",
+          "answer": "Suresh",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p31-unanswerable",
+          "type": "unanswerable",
+          "question": "How much do I pay for the gym?",
+          "answer": "Not mentioned in the conversation.",
+          "evidence_sessions": []
+        }
+      ]
+    },
+    {
+      "id": "p32",
+      "topic": "tea",
+      "reviewed": false,
+      "review_notes": "",
+      "auto_check": [],
+      "facts": {
+        "old": "I take my tea with two spoons of sugar",
+        "new": "I now drink my tea without sugar",
+        "stable": "I drink tea at 4 pm every day",
+        "filler": "a rainy day"
+      },
+      "sessions": [
+        {
+          "session_id": 1,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hey there! I am trying to establish a relaxing afternoon routine."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That sounds lovely. Establishing a steady daily routine can really help you unwind."
+            },
+            {
+              "speaker": "user",
+              "text": "I drink tea at 4 pm every day without fail."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Having a set time for a warm drink is a great way to pause your day."
+            },
+            {
+              "speaker": "user",
+              "text": "I take my tea with two spoons of sugar to make it sweet."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Enjoying your favorite flavor just the way you like it makes the break even better."
+            },
+            {
+              "speaker": "user",
+              "text": "Thanks for chatting with me about it."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Anytime! Let me know if you want to talk about anything else."
+            }
+          ]
+        },
+        {
+          "session_id": 2,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Good morning! It is pouring outside today."
+            },
+            {
+              "speaker": "assistant",
+              "text": "A rainy day can be so cozy if you are staying indoors."
+            },
+            {
+              "speaker": "user",
+              "text": "I love listening to the sound of the rain against my window."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Me too, it creates such a peaceful atmosphere for reading or relaxing."
+            },
+            {
+              "speaker": "user",
+              "text": "Do you have any recommendations for a good book?"
+            },
+            {
+              "speaker": "assistant",
+              "text": "I would love to suggest a few mystery novels if you enjoy suspense."
+            },
+            {
+              "speaker": "user",
+              "text": "That sounds perfect for this gloomy weather."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Great, I will share some of my top picks right away."
+            }
+          ]
+        },
+        {
+          "session_id": 3,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hello again! I wanted to share an update about my daily habits."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Hello! I am always happy to hear how things are going with you."
+            },
+            {
+              "speaker": "user",
+              "text": "I now drink my tea without sugar."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Adjusting your preferences like that can really change how you experience the flavor."
+            },
+            {
+              "speaker": "user",
+              "text": "It took a little getting used to, but I actually prefer it this way now."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That is wonderful that you found a new preference that suits you."
+            },
+            {
+              "speaker": "user",
+              "text": "Thanks for listening to my little lifestyle updates!"
+            },
+            {
+              "speaker": "assistant",
+              "text": "You are very welcome. I am always here to chat."
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "p32-current",
+          "type": "current",
+          "question": "How do I take my tea now?",
+          "answer": "without sugar",
+          "evidence_sessions": [
+            3
+          ]
+        },
+        {
+          "id": "p32-previous",
+          "type": "previous",
+          "question": "How did I take my tea before?",
+          "answer": "with two spoons of sugar",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p32-unchanged",
+          "type": "unchanged",
+          "question": "When do I drink tea?",
+          "answer": "at 4 pm",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p32-unanswerable",
+          "type": "unanswerable",
+          "question": "Which tea shop do I visit?",
+          "answer": "Not mentioned in the conversation.",
+          "evidence_sessions": []
+        }
+      ]
+    },
+    {
+      "id": "p33",
+      "topic": "garden",
+      "reviewed": false,
+      "review_notes": "",
+      "auto_check": [],
+      "facts": {
+        "old": "I grow tomatoes on my balcony",
+        "new": "I replaced the tomatoes with herbs like mint and basil",
+        "stable": "My balcony faces east",
+        "filler": "a plant nursery"
+      },
+      "sessions": [
+        {
+          "session_id": 1,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hey! I am trying to figure out the best way to water my garden setup."
+            },
+            {
+              "speaker": "assistant",
+              "text": "I can help with that. What kind of setup do you have going on?"
+            },
+            {
+              "speaker": "user",
+              "text": "I grow tomatoes on my balcony, but it can get pretty warm out there."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Container gardening on a patio is great, though managing the sun exposure is key."
+            },
+            {
+              "speaker": "user",
+              "text": "My balcony faces east, so it gets intense morning sunlight."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Morning sun is actually quite nice for many plants, but you definitely want to keep an eye on soil moisture."
+            },
+            {
+              "speaker": "user",
+              "text": "Good to know, I will make sure to check them early in the day."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That sounds like a solid plan. Let me know if you need any tips on watering schedules!"
+            }
+          ]
+        },
+        {
+          "session_id": 2,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hello again! I am planning a trip to a local plant nursery this weekend."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That sounds like a fun weekend activity. Are you looking for anything specific?"
+            },
+            {
+              "speaker": "user",
+              "text": "I just want to browse and maybe pick up some new decorative pots."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Ceramic pots look wonderful, just make sure they have proper drainage holes at the bottom."
+            },
+            {
+              "speaker": "user",
+              "text": "Good point, I always forget to check for drainage until it is too late."
+            },
+            {
+              "speaker": "assistant",
+              "text": "It happens to the best of us. Enjoy your trip to the nursery!"
+            }
+          ]
+        },
+        {
+          "session_id": 3,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hi there! I wanted to let you know about a change I made to my outdoor space."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Oh, interesting! What kind of changes did you end up making?"
+            },
+            {
+              "speaker": "user",
+              "text": "I replaced the tomatoes with herbs like mint and basil."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That is a fun switch up. Fresh herbs are super handy to have right outside your door."
+            },
+            {
+              "speaker": "user",
+              "text": "Definitely, I am already planning to use the basil for some homemade cooking."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Fresh basil makes a huge difference in recipes. Just keep an eye on that mint since it tends to spread fast!"
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "p33-current",
+          "type": "current",
+          "question": "What do I grow on my balcony now?",
+          "answer": "herbs like mint and basil",
+          "evidence_sessions": [
+            3
+          ]
+        },
+        {
+          "id": "p33-previous",
+          "type": "previous",
+          "question": "What did I grow on my balcony before?",
+          "answer": "tomatoes",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p33-unchanged",
+          "type": "unchanged",
+          "question": "Which direction does my balcony face?",
+          "answer": "east",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p33-unanswerable",
+          "type": "unanswerable",
+          "question": "How many pots do I have?",
+          "answer": "Not mentioned in the conversation.",
+          "evidence_sessions": []
+        }
+      ]
+    },
+    {
+      "id": "p34",
+      "topic": "shift",
+      "reviewed": false,
+      "review_notes": "",
+      "auto_check": [],
+      "facts": {
+        "old": "I work the day shift at the hospital",
+        "new": "I moved to the night shift at the hospital",
+        "stable": "I am a nurse",
+        "filler": "a hospital canteen"
+      },
+      "sessions": [
+        {
+          "session_id": 1,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hey, I'm just getting ready for work today."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Hope you have a smooth shift ahead of you."
+            },
+            {
+              "speaker": "user",
+              "text": "Thanks! I work the day shift at the hospital downtown."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That sounds like it can get pretty busy during the daytime."
+            },
+            {
+              "speaker": "user",
+              "text": "It definitely does, especially since I am a nurse."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Your patients are lucky to have you there taking care of them."
+            },
+            {
+              "speaker": "user",
+              "text": "I appreciate that a lot. Catch you later!"
+            },
+            {
+              "speaker": "assistant",
+              "text": "Take care and have a great day!"
+            }
+          ]
+        },
+        {
+          "session_id": 2,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hi there! Have you ever tried the food at the hospital canteen?"
+            },
+            {
+              "speaker": "assistant",
+              "text": "I haven't tasted it myself, but I hear they have quite a variety."
+            },
+            {
+              "speaker": "user",
+              "text": "Their sandwich selection is actually not bad at all."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That's good to know if you ever need a quick bite."
+            }
+          ]
+        },
+        {
+          "session_id": 3,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hey, I wanted to let you know about a big change in my schedule."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Oh? What kind of change are we talking about?"
+            },
+            {
+              "speaker": "user",
+              "text": "I moved to the night shift at the hospital."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That is definitely a major shift in your daily routine. How are you adjusting?"
+            },
+            {
+              "speaker": "user",
+              "text": "It's taking some time to get used to sleeping during the day."
+            },
+            {
+              "speaker": "assistant",
+              "text": "I can imagine it takes your body a while to adapt to those hours."
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "p34-current",
+          "type": "current",
+          "question": "Which shift do I work now?",
+          "answer": "the night shift",
+          "evidence_sessions": [
+            3
+          ]
+        },
+        {
+          "id": "p34-previous",
+          "type": "previous",
+          "question": "Which shift did I work before?",
+          "answer": "the day shift",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p34-unchanged",
+          "type": "unchanged",
+          "question": "What is my profession?",
+          "answer": "a nurse",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p34-unanswerable",
+          "type": "unanswerable",
+          "question": "Which ward do I work in?",
+          "answer": "Not mentioned in the conversation.",
+          "evidence_sessions": []
+        }
+      ]
+    },
+    {
+      "id": "p35",
+      "topic": "laptop",
+      "reviewed": false,
+      "review_notes": "",
+      "auto_check": [],
+      "facts": {
+        "old": "I use a Windows laptop",
+        "new": "I switched to a MacBook for work",
+        "stable": "I design websites",
+        "filler": "a tech conference"
+      },
+      "sessions": [
+        {
+          "session_id": 1,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hey there! I'm currently setting up my workspace for some new projects."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That's always an exciting process. What kind of projects are you working on?"
+            },
+            {
+              "speaker": "user",
+              "text": "I design websites for small businesses in my area."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That sounds like really rewarding and creative work."
+            },
+            {
+              "speaker": "user",
+              "text": "It definitely keeps me busy, especially since I use a Windows laptop for all my development."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Having a reliable machine makes a huge difference for coding and layout design."
+            },
+            {
+              "speaker": "user",
+              "text": "For sure. I'll chat with you later about some CSS tips!"
+            },
+            {
+              "speaker": "assistant",
+              "text": "Sounds good, have a great rest of your day!"
+            }
+          ]
+        },
+        {
+          "session_id": 2,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hi again! Did you hear about that big tech conference happening next month?"
+            },
+            {
+              "speaker": "assistant",
+              "text": "Yes, I did! There are supposed to be some major announcements."
+            },
+            {
+              "speaker": "user",
+              "text": "I am thinking about getting a virtual ticket to watch the keynote."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That is usually the best way to catch all the new product reveals without the travel."
+            },
+            {
+              "speaker": "user",
+              "text": "Exactly. Plus, they have some great interactive workshops scheduled."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Workshops can be super practical if you want to learn new tools quickly."
+            },
+            {
+              "speaker": "user",
+              "text": "I'll let you know which sessions I decide to join."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Please do, I would love to hear which ones catch your eye."
+            }
+          ]
+        },
+        {
+          "session_id": 3,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hey, I wanted to share a quick update about my setup."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Oh? What kind of changes did you end up making?"
+            },
+            {
+              "speaker": "user",
+              "text": "I switched to a MacBook for work recently."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Transitioning to a new operating system can definitely be an interesting adjustment."
+            },
+            {
+              "speaker": "user",
+              "text": "It is taking a little time to get used to the keyboard shortcuts."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Muscle memory is hard to retrain, but you will get the hang of it soon."
+            },
+            {
+              "speaker": "user",
+              "text": "Thanks for the encouragement, I appreciate it!"
+            },
+            {
+              "speaker": "assistant",
+              "text": "Anytime! Let me know if you need help finding any settings."
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "p35-current",
+          "type": "current",
+          "question": "What laptop do I use now?",
+          "answer": "a MacBook",
+          "evidence_sessions": [
+            3
+          ]
+        },
+        {
+          "id": "p35-previous",
+          "type": "previous",
+          "question": "What laptop did I use before?",
+          "answer": "a Windows laptop",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p35-unchanged",
+          "type": "unchanged",
+          "question": "What kind of work do I do?",
+          "answer": "website design",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p35-unanswerable",
+          "type": "unanswerable",
+          "question": "How much RAM does my laptop have?",
+          "answer": "Not mentioned in the conversation.",
+          "evidence_sessions": []
+        }
+      ]
+    },
+    {
+      "id": "p36",
+      "topic": "social media",
+      "reviewed": false,
+      "review_notes": "",
+      "auto_check": [],
+      "facts": {
+        "old": "I post on Instagram every day",
+        "new": "I deleted Instagram and only use LinkedIn now",
+        "stable": "I am looking for a new job",
+        "filler": "a viral video"
+      },
+      "sessions": [
+        {
+          "session_id": 1,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hey, I had a pretty busy day today. I make sure to post on Instagram every single day, so that takes up some time."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Maintaining a daily posting habit definitely requires dedication. What kind of content do you usually share?"
+            },
+            {
+              "speaker": "user",
+              "text": "Mostly photography and quick updates about my life. Aside from that, I am currently looking for a new job, which has been pretty exhausting."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Job hunting can definitely be a full-time job in itself. I hope you find something that fits your skills soon."
+            },
+            {
+              "speaker": "user",
+              "text": "Thanks, I appreciate that. Fingers crossed something good comes along soon!"
+            },
+            {
+              "speaker": "assistant",
+              "text": "Crossing my fingers for you too. Let me know if you ever need help practicing interview questions."
+            }
+          ]
+        },
+        {
+          "session_id": 2,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Have you seen that hilarious video of the cat trying to jump on the fridge and missing?"
+            },
+            {
+              "speaker": "assistant",
+              "text": "Yes, I have! That video has been going viral everywhere lately."
+            },
+            {
+              "speaker": "user",
+              "text": "It cracks me up every single time I watch it. Animals are just so naturally funny."
+            },
+            {
+              "speaker": "assistant",
+              "text": "They really are. It is amazing how much joy a simple pet video can bring to people."
+            },
+            {
+              "speaker": "user",
+              "text": "Totally agree. Do you have any other fun videos you recommend watching today?"
+            },
+            {
+              "speaker": "assistant",
+              "text": "Not off the top of my head, but internet humor never disappoints. I am sure another good one will pop up soon."
+            }
+          ]
+        },
+        {
+          "session_id": 3,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hey, I wanted to tell you about a big change I made recently. I deleted Instagram entirely and only use LinkedIn now."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That is a pretty significant shift in your daily routine. How are you feeling about the change so far?"
+            },
+            {
+              "speaker": "user",
+              "text": "It feels surprisingly liberating to not scroll through photos all the time. Now I just focus on professional networking."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Cutting out distractions can definitely free up a lot of mental space. It sounds like a great move for your focus."
+            },
+            {
+              "speaker": "user",
+              "text": "It really is. My screen time has dropped so much this week."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That is a fantastic benefit to see right away. Enjoy the extra free time!"
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "p36-current",
+          "type": "current",
+          "question": "Which social media do I use now?",
+          "answer": "only LinkedIn",
+          "evidence_sessions": [
+            3
+          ]
+        },
+        {
+          "id": "p36-previous",
+          "type": "previous",
+          "question": "Which app did I post on every day before?",
+          "answer": "Instagram",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p36-unchanged",
+          "type": "unchanged",
+          "question": "What am I looking for?",
+          "answer": "a new job",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p36-unanswerable",
+          "type": "unanswerable",
+          "question": "How many followers did I have?",
+          "answer": "Not mentioned in the conversation.",
+          "evidence_sessions": []
+        }
+      ]
+    },
+    {
+      "id": "p37",
+      "topic": "yoga",
+      "reviewed": false,
+      "review_notes": "",
+      "auto_check": [],
+      "facts": {
+        "old": "I do yoga on weekends",
+        "new": "I started doing yoga every day",
+        "stable": "I have back pain",
+        "filler": "a wellness retreat"
+      },
+      "sessions": [
+        {
+          "session_id": 1,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hey, I've been dealing with some annoying back pain lately."
+            },
+            {
+              "speaker": "assistant",
+              "text": "I'm really sorry to hear that. Have you tried doing any gentle stretching to help ease it?"
+            },
+            {
+              "speaker": "user",
+              "text": "Not really, but I do yoga on weekends when I have some free time."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That sounds like a nice way to unwind. Does the practice seem to help your body feel better?"
+            },
+            {
+              "speaker": "user",
+              "text": "It helps a bit, but by Wednesday the stiffness usually comes right back."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Midweek tension can definitely be tough to manage. Let me know if you want to look into some ergonomic tips."
+            }
+          ]
+        },
+        {
+          "session_id": 2,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "I'm thinking about booking a weekend wellness retreat soon."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That sounds wonderful! Are you looking for something nearby or a destination further away?"
+            },
+            {
+              "speaker": "user",
+              "text": "I want something in the mountains so I can disconnect completely."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Mountain air is amazing for recharging. What kind of activities are usually included in these retreats?"
+            },
+            {
+              "speaker": "user",
+              "text": "Mostly guided meditation, hiking, and healthy organic meals."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That combination sounds incredibly peaceful and refreshing."
+            }
+          ]
+        },
+        {
+          "session_id": 3,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Guess what? I started doing yoga every day."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That is a big commitment! How has your body been adjusting to the daily routine?"
+            },
+            {
+              "speaker": "user",
+              "text": "It has been amazing so far, and I actually feel much stronger."
+            },
+            {
+              "speaker": "assistant",
+              "text": "I am so glad to hear that it is working out well for you."
+            },
+            {
+              "speaker": "user",
+              "text": "Thanks for the encouragement, building the habit was definitely worth it."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Consistency really pays off. Keep up the fantastic work!"
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "p37-current",
+          "type": "current",
+          "question": "How often do I do yoga now?",
+          "answer": "every day",
+          "evidence_sessions": [
+            3
+          ]
+        },
+        {
+          "id": "p37-previous",
+          "type": "previous",
+          "question": "How often did I do yoga before?",
+          "answer": "on weekends",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p37-unchanged",
+          "type": "unchanged",
+          "question": "What health problem do I have?",
+          "answer": "back pain",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p37-unanswerable",
+          "type": "unanswerable",
+          "question": "Who is my yoga instructor?",
+          "answer": "Not mentioned in the conversation.",
+          "evidence_sessions": []
+        }
+      ]
+    },
+    {
+      "id": "p38",
+      "topic": "salary goal",
+      "reviewed": false,
+      "review_notes": "",
+      "auto_check": [],
+      "facts": {
+        "old": "I am saving for a bike",
+        "new": "I changed my savings goal to a laptop",
+        "stable": "I save 3000 rupees every month",
+        "filler": "a shopping sale"
+      },
+      "sessions": [
+        {
+          "session_id": 1,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hey, I've been trying to budget my money better lately."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That is a great habit to build. How are you planning to track your expenses?"
+            },
+            {
+              "speaker": "user",
+              "text": "I save 3000 rupees every month consistently."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Consistency is definitely the hardest part, so well done on sticking to it."
+            },
+            {
+              "speaker": "user",
+              "text": "Thanks! I am saving for a bike so that keeps me motivated."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Having a specific item in mind makes putting money aside much easier."
+            },
+            {
+              "speaker": "user",
+              "text": "Exactly. I'll chat with you later about my progress."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Sounds good. Have a wonderful rest of your day!"
+            }
+          ]
+        },
+        {
+          "session_id": 2,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Have you heard about the big electronics sale happening today?"
+            },
+            {
+              "speaker": "assistant",
+              "text": "Yes, I have heard whispers about it. Are you looking to buy anything specific?"
+            },
+            {
+              "speaker": "user",
+              "text": "I am just browsing through the discounts on headphones and accessories."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Good headphones can really make a difference for music or work calls."
+            },
+            {
+              "speaker": "user",
+              "text": "True. Some of these deals actually look pretty decent."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Just make sure to check the return policies before you make a purchase."
+            },
+            {
+              "speaker": "user",
+              "text": "Will do. Catch you later!"
+            }
+          ]
+        },
+        {
+          "session_id": 3,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hey there! I wanted to give you a quick update."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Hello! I am all ears. What is new on your end?"
+            },
+            {
+              "speaker": "user",
+              "text": "I changed my savings goal to a laptop."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That sounds like a major shift in plans. Will that require any adjustments to your budget?"
+            },
+            {
+              "speaker": "user",
+              "text": "Not really, I'm just redirecting the funds I already set aside."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That makes total sense. Good luck with getting your new device!"
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "p38-current",
+          "type": "current",
+          "question": "What am I saving for now?",
+          "answer": "a laptop",
+          "evidence_sessions": [
+            3
+          ]
+        },
+        {
+          "id": "p38-previous",
+          "type": "previous",
+          "question": "What was I saving for before?",
+          "answer": "a bike",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p38-unchanged",
+          "type": "unchanged",
+          "question": "How much do I save each month?",
+          "answer": "3000 rupees",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p38-unanswerable",
+          "type": "unanswerable",
+          "question": "How much have I saved so far?",
+          "answer": "Not mentioned in the conversation.",
+          "evidence_sessions": []
+        }
+      ]
+    },
+    {
+      "id": "p39",
+      "topic": "breakfast",
+      "reviewed": false,
+      "review_notes": "",
+      "auto_check": [],
+      "facts": {
+        "old": "I usually skip breakfast",
+        "new": "I now eat oats for breakfast every day",
+        "stable": "I leave home at 8 am",
+        "filler": "a morning routine"
+      },
+      "sessions": [
+        {
+          "session_id": 1,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hey there! I'm rushing a bit today."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Take your time! What's making you rush?"
+            },
+            {
+              "speaker": "user",
+              "text": "I leave home at 8 am every morning, so I always have to keep an eye on the clock."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Morning traffic can definitely be tricky at that hour."
+            },
+            {
+              "speaker": "user",
+              "text": "It really is. Plus, I usually skip breakfast, so I just grab coffee once I'm out."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Coffee on the go is a classic way to start the day."
+            },
+            {
+              "speaker": "user",
+              "text": "Exactly. Anyway, I should get going now."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Have a wonderful day and safe travels!"
+            }
+          ]
+        },
+        {
+          "session_id": 2,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Good morning! The weather looks gorgeous outside today."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Good morning! It really does look like a lovely day."
+            },
+            {
+              "speaker": "user",
+              "text": "I'm planning to take a nice long walk before starting work."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That sounds like a refreshing way to begin your morning."
+            },
+            {
+              "speaker": "user",
+              "text": "Fresh air always helps me clear my head."
+            },
+            {
+              "speaker": "assistant",
+              "text": "It is wonderful for boosting your mood and energy levels."
+            }
+          ]
+        },
+        {
+          "session_id": 3,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hey! I wanted to tell you about a new habit I started."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Oh, I'd love to hear about it! What's new?"
+            },
+            {
+              "speaker": "user",
+              "text": "I now eat oats for breakfast every day."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That is a very wholesome and hearty way to fuel your morning."
+            },
+            {
+              "speaker": "user",
+              "text": "It keeps me full for hours, which is a nice change."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That definitely makes a big difference for your daily energy."
+            },
+            {
+              "speaker": "user",
+              "text": "I'm experimenting with different toppings like berries and honey."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Those sound like delicious additions to keep things interesting."
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "p39-current",
+          "type": "current",
+          "question": "What do I eat for breakfast now?",
+          "answer": "oats",
+          "evidence_sessions": [
+            3
+          ]
+        },
+        {
+          "id": "p39-previous",
+          "type": "previous",
+          "question": "What did I do about breakfast before?",
+          "answer": "I usually skipped it",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p39-unchanged",
+          "type": "unchanged",
+          "question": "When do I leave home?",
+          "answer": "8 am",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p39-unanswerable",
+          "type": "unanswerable",
+          "question": "What brand of oats do I buy?",
+          "answer": "Not mentioned in the conversation.",
+          "evidence_sessions": []
+        }
+      ]
+    },
+    {
+      "id": "p40",
+      "topic": "course",
+      "reviewed": false,
+      "review_notes": "",
+      "auto_check": [],
+      "facts": {
+        "old": "I am taking an online course in Python",
+        "new": "I finished the Python course and started one on machine learning",
+        "stable": "I study for an hour after dinner",
+        "filler": "a coding contest"
+      },
+      "sessions": [
+        {
+          "session_id": 1,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hey, I'm trying to learn some new tech skills lately. I am taking an online course in Python."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That's a fantastic programming language to learn. How are you finding the lessons so far?"
+            },
+            {
+              "speaker": "user",
+              "text": "They are pretty good, though it takes some discipline to get through them. I study for an hour after dinner."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Setting a consistent daily routine like that really helps build strong coding habits."
+            },
+            {
+              "speaker": "user",
+              "text": "Yeah, it keeps me on track without burning me out. Do you have any tips for remembering syntax?"
+            },
+            {
+              "speaker": "assistant",
+              "text": "Writing small scripts by hand and practicing regularly is usually the best approach."
+            }
+          ]
+        },
+        {
+          "session_id": 2,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hi there! Have you heard about the weekend coding contest happening soon?"
+            },
+            {
+              "speaker": "assistant",
+              "text": "Yes, I have! It's a great event with some very creative algorithm challenges."
+            },
+            {
+              "speaker": "user",
+              "text": "I'm thinking about joining this time. Do you think I should team up with someone?"
+            },
+            {
+              "speaker": "assistant",
+              "text": "Team competitions can be really fun and help you tackle harder problems faster."
+            },
+            {
+              "speaker": "user",
+              "text": "Good point. I will look for a partner on the event forum today."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Good luck finding a good teammate! Let me know if you want to practice any logic puzzles before it starts."
+            }
+          ]
+        },
+        {
+          "session_id": 3,
+          "turns": [
+            {
+              "speaker": "user",
+              "text": "Hello! I have a quick update on my learning schedule."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Hello! I'm always happy to hear about your progress."
+            },
+            {
+              "speaker": "user",
+              "text": "I finished the Python course and started one on machine learning."
+            },
+            {
+              "speaker": "assistant",
+              "text": "That sounds like a really exciting next step into advanced tech topics."
+            },
+            {
+              "speaker": "user",
+              "text": "It is definitely more challenging, but the math behind it is fascinating."
+            },
+            {
+              "speaker": "assistant",
+              "text": "Taking it one concept at a time will definitely pay off in the long run."
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "p40-current",
+          "type": "current",
+          "question": "Which online course am I taking now?",
+          "answer": "machine learning",
+          "evidence_sessions": [
+            3
+          ]
+        },
+        {
+          "id": "p40-previous",
+          "type": "previous",
+          "question": "Which course did I take before?",
+          "answer": "Python",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p40-unchanged",
+          "type": "unchanged",
+          "question": "When do I study?",
+          "answer": "for an hour after dinner",
+          "evidence_sessions": [
+            1
+          ]
+        },
+        {
+          "id": "p40-unanswerable",
+          "type": "unanswerable",
+          "question": "Which platform hosts my course?",
+          "answer": "Not mentioned in the conversation.",
+          "evidence_sessions": []
+        }
+      ]
+    }
+  ]
+}

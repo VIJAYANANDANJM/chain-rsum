@@ -6,12 +6,13 @@ import type { QueryRecord, ReplayFrame } from "../lib/graphUtils";
 import type { MemoryItem, MemoryView, TraceDetail, TraceEvent } from "../lib/types";
 import { cx } from "../lib/util";
 import { ChainGraph } from "./ChainGraph";
+import { StatsView, WritesView } from "./InspectorTabs";
 import { NodeInspectorPanel, type InspectedNode } from "./NodeInspectorPanel";
 import { ReplayBar } from "./ReplayBar";
 import { RsumGraph } from "./RsumGraph";
 import { Badge, Button, IconButton } from "./ui";
 
-type InspectorTab = "tree" | "rsum" | "trace";
+type InspectorTab = "tree" | "rsum" | "trace" | "writes" | "stats";
 
 /**
  * Mode A Right-Hand Retrieval Inspector with Draggable Resize Handle (360px to 75% workspace),
@@ -42,6 +43,8 @@ export function Inspector({
   title,
   selectedNode,
   onSelectNode,
+  profileId = null,
+  writeRefreshKey = 0,
 }: {
   width: number;
   onResizeWidth: (w: number) => void;
@@ -67,6 +70,8 @@ export function Inspector({
   title: string;
   selectedNode: InspectedNode | null;
   onSelectNode: (sel: InspectedNode | null) => void;
+  profileId?: string | null;
+  writeRefreshKey?: number;
 }) {
   const [tab, setTab] = useState<InspectorTab>("tree");
   const [dragging, setDragging] = useState(false);
@@ -144,12 +149,14 @@ export function Inspector({
 
       {/* Header + Prominent Open Compare Trees CTA */}
       <div className="flex items-center justify-between gap-2 border-b border-line px-3.5 py-2.5">
-        <div role="tablist" aria-label="Inspector" className="flex items-center gap-1">
+        <div role="tablist" aria-label="Inspector" className="flex flex-wrap items-center gap-1">
           {(
             [
-              ["tree", dualMode ? "Both trees" : "Tree preview"],
+              ["tree", dualMode ? "Both trees" : "Tree"],
               ...(!dualMode ? ([["rsum", "Rsum"]] as const) : []),
-              ["trace", "Trace log"],
+              ["trace", "Trace"],
+              ["writes", "Writes"],
+              ["stats", "Stats"],
             ] as const
           ).map(([id, label]) => (
             <button
@@ -158,7 +165,7 @@ export function Inspector({
               aria-selected={tab === id}
               onClick={() => setTab(id)}
               className={cx(
-                "rounded-lg px-2.5 py-1 text-[12px] font-medium transition-colors cursor-pointer whitespace-nowrap",
+                "rounded-lg px-2 py-1 text-[12px] font-medium transition-colors cursor-pointer whitespace-nowrap",
                 tab === id
                   ? "bg-elevated text-fg shadow-[var(--shadow-xs)]"
                   : "text-muted hover:bg-panel-2/70 hover:text-fg",
@@ -206,7 +213,7 @@ export function Inspector({
         </div>
 
         {/* Replay & Query History */}
-        {(frames.length > 0 || queryHistory.length > 0) && tab !== "trace" && (
+        {(frames.length > 0 || queryHistory.length > 0) && (tab === "tree" || tab === "rsum") && (
           <ReplayBar
             queryHistory={queryHistory}
             activeUserMsgId={activeQuery?.userMsg.id ?? null}
@@ -226,6 +233,10 @@ export function Inspector({
 
         {tab === "trace" ? (
           <TraceView trace={trace} title={title} onOpenTree={onOpenCompareTrees} />
+        ) : tab === "writes" ? (
+          <WritesView profileId={profileId} refreshKey={writeRefreshKey} />
+        ) : tab === "stats" ? (
+          <StatsView profileId={profileId} refreshKey={writeRefreshKey} />
         ) : tab === "rsum" ? (
           <div className="flex min-h-[380px] flex-1 flex-col gap-3">
             <RsumGraph
@@ -277,7 +288,7 @@ export function Inspector({
         )}
 
         {/* Contextual Node Detail Drawer (never covers graph) */}
-        {selectedNode && tab !== "trace" && (
+        {selectedNode && (tab === "tree" || tab === "rsum") && (
           <NodeInspectorPanel
             selected={selectedNode}
             memory={memory}
@@ -385,6 +396,18 @@ function TraceView({
                   )}
                   {d.parse_ok === false && <span className="ml-1 text-warn">(fallback: all categories)</span>}
                   {d.mode && <span className="ml-1 font-mono text-[11px]">mode: {d.mode}</span>}
+                </Step>
+              );
+            case "sel_rescue":
+              return (
+                <Step key={i} tone="warn" icon={<ArrowRight className="size-3" />} label="Cosine safety net (P_sel returned [])">
+                  <span className="flex flex-wrap gap-1">
+                    {(d.categories ?? []).map((c) => (
+                      <Badge key={c} tone="warn">
+                        {c}
+                      </Badge>
+                    ))}
+                  </span>
                 </Step>
               );
             case "anchor":

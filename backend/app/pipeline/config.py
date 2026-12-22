@@ -15,6 +15,14 @@ class ChainRsumConfig:
 
     # Write-side prompt grounding toggle (design update D3, 2026-12-02).
     grounded_pm: bool = True
+
+    # ---- dynamic hierarchical categories (design update D4, Phase 4d) -----
+    hierarchy: bool = True      # False = flat categories (variant V9-FLAT)
+    max_depth: int = 3          # Health › Diabetes › Medication
+    split_cooldown: int = 2     # versions to wait after a split check before asking again
+    split_min_words: int = 90   # also "full" at this many words (models pack facts into long sentences)
+    merge_sim: float = 0.85     # merge two sibling subtopics only if this similar…
+    merge_max_sentences: int = 2  # …and both are this small
     # ---- read side (defaults = full ChainRsum, variant V9) ----------------
     # mode: "search"          select categories -> anchor -> expand/sufficiency loop
     #       "newest_selected" select categories -> newest node of each (no loop)   [V4]
@@ -37,6 +45,12 @@ class ChainRsumConfig:
     dedupe: bool = True         # remove repeated sentences across retrieved nodes [V10]
     t_max: int = 6              # max expansion steps per query
 
+    # ---- semantic improvements (Review 2) -------------------------------
+    shared_link_sim: float = 0.78      # cosine threshold for cross-category shared_with links (<=0 disables)
+    sel_fallback_sim: float = 0.72     # P_sel cosine rescue threshold when LLM returns [] (<=0 disables)
+    sel_fallback_k: int = 2            # max categories rescued by cosine safety net
+    semantic_dedupe_sim: float = 0.88  # sentence cosine threshold for semantic dedupe (<=0 disables)
+
     def to_dict(self) -> dict:
         return asdict(self)
 
@@ -54,9 +68,12 @@ VARIANTS: dict[str, ChainRsumConfig] = {
     "V8": replace(FULL, shared_fallback=False),
     "V9": FULL,
     "V10": replace(FULL, dedupe=False),
+    "V10-EXACT": replace(FULL, semantic_dedupe_sim=0.0),
     "V11": replace(FULL, sufficiency=False),
     # The spec's original read start: single similarity anchor, no newest version.
     "V9-SPEC": replace(FULL, anchors_per_chain=1, include_newest=False),
+    # Flat categories (no split/merge): isolates the effect of the hierarchy (D4).
+    "V9-FLAT": replace(FULL, hierarchy=False),
 }
 
 

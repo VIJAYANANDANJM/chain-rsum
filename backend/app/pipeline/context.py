@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 
 from ..dialogue import USER, Turn, render_turns
+from ..llm.base import cosine
 from ..memory.models import Node
 from ..prompts import render
 from .updater import _norm, sentences
@@ -28,35 +29,69 @@ def order_nodes(nodes: list[Node], category_order: list[str] | None = None) -> l
     return sorted(nodes, key=lambda n: (rank.get(n.category, len(rank)), n.category, n.version))
 
 
-def dedupe(nodes: list[Node]) -> tuple[list[tuple[Node, str]], int]:
-    """Remove sentences repeated across retrieved nodes.
+def dedupe(nodes: list[Node], *, embedder=None, sim_threshold: float = 0.0) -> tuple[list[tuple[Node, str]], int]:
+    """Remove exact and optional near-duplicate paraphrase sentences across retrieved nodes.
 
     Versions are cumulative, so newer nodes usually restate older ones. Ordering is
     newest session first (parsed numerically across categories), then highest version,
-    so a newer session's v1 beats an older session's v2. Older nodes left empty are
-    dropped. Returns ([(node, text_to_inject)] in chain order, removed_sentence_count).
+    so a newer session's v1 beats an older session's v2. When `embedder` is supplied and
+    `0 < sim_threshold <= 1.0`, remaining sentences whose cosine similarity with an
+    already-retained newer sentence meets `sim_threshold` are also dropped. Older nodes
+    left empty are omitted. Returns ([(node, text_to_inject)] in chain order, removed_count).
     """
     seen: set[str] = set()
-    kept: dict[str, str] = {}
+    kept_sents: dict[str, list[str]] = {}
     removed = 0
-    for n in sorted(nodes, key=lambda n: (_session_sort_key(n.session_id), n.version), reverse=True):
-        out = []
+    ordered_desc = sorted(nodes, key=lambda n: (_session_sort_key(n.session_id), n.version), reverse=True)
+    for n in ordered_desc:
+        out: list[str] = []
         for s in sentences(n.text):
             k = _norm(s)
-            if k in seen:
+            if not k or k in seen:
                 removed += 1
                 continue
             seen.add(k)
             out.append(s)
         if out:
-            kept[n.node_id] = " ".join(out)
+            kept_sents[n.node_id] = out
+
+    if embedder is not None and 0.0 < sim_threshold <= 1.0:
+        unique_sents: list[str] = []
+        seen_raw: set[str] = set()
+        for n in ordered_desc:
+            for s in kept_sents.get(n.node_id, []):
+                if s not in seen_raw:
+                    seen_raw.add(s)
+                    unique_sents.append(s)
+        if len(unique_sents) >= 2:
+            vecs = embedder.embed(unique_sents)
+            vec_of = dict(zip(unique_sents, vecs))
+            accepted_vecs = []
+            filtered: dict[str, list[str]] = {}
+            for n in ordered_desc:
+                sents = kept_sents.get(n.node_id)
+                if not sents:
+                    continue
+                node_out: list[str] = []
+                for s in sents:
+                    v = vec_of[s]
+                    if accepted_vecs and max(cosine(v, av) for av in accepted_vecs) >= sim_threshold:
+                        removed += 1
+                        continue
+                    accepted_vecs.append(v)
+                    node_out.append(s)
+                if node_out:
+                    filtered[n.node_id] = node_out
+            kept_sents = filtered
+
+    kept = {nid: " ".join(sents) for nid, sents in kept_sents.items() if sents}
     return [(n, kept[n.node_id]) for n in nodes if n.node_id in kept], removed
 
 
 def render_memory(items: list[tuple[Node, str]]) -> str:
     if not items:
         return "none"
-    return "\n".join(f"[{n.category} v{n.version}, session {n.session_id}] {t}" for n, t in items)
+    return "\n".join(f"[{n.category} v{n.version}] {t}" for n, t in items)
 
 
 def build_prompt(memory_text: str, context: list[Turn]) -> str:

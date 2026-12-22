@@ -31,6 +31,10 @@ class Settings(BaseSettings):
     # (gpt-oss on Groq: low|medium|high). Empty = provider default.
     llm_reasoning_effort: str = ""
 
+    # --- Judge model (used only by eval.judge; should differ from llm_provider)
+    judge_provider: str = "gemini"
+    judge_model: str = "gemini-3.5-flash-lite"
+
     # --- Embeddings ---------------------------------------------------------
     # provider: gemini | local | ollama | openai_compat
     embed_provider: str = "gemini"

@@ -1,0 +1,17 @@
+Hi! We are a group of researchers working on Artificial Intelligence. In this task, we will ask you to help us rate the assistant's responses. In the area below, you will first read:
+1. A conversation context comes from two speakers (the user and bot)
+2. The personality of two speakers (the user and bot) was extracted from past dialogs.
+3. Two responses from AI systems. Your task is to decide which response is better. There are several dimensions that you can think along. Consider the following questions:
+1. Is the response coherent? A response with good context coherence can understand and respond appropriately to changes in conversation topics, providing smooth and sensible interactions.
+2. Is the response consistent? Evaluate whether the response is consistent with the information of persona list. Any deviation from the expected personality may indicate a lack of consistency.
+3. Is the response natural and fluent? Please evaluate whether the response is natural, fluent, and similar to human communication, avoiding excessive repetition and ensuring a diverse range of output.
+Based on your aesthetics, which one do you prefer? For example, you might prefer one poem over another poem. Ultimately, you should decide which response is better based on your judgment and your own preference. There are four options for you to choose from:
+1. Response 1 is better: If you think response 1 has an advantage, then choose this option.
+2. Response 1 is slightly better: Response 1 is very marginally better than response 2 and the difference is small.
+3. Response 2 is slightly better: Response 2 is very marginally better than response 1 and the difference is small.
+4. Response 2 is better: If you think response 2 has an advantage, then choose this option.
+There are cases where the difference between the two responses is not clear. In this case, you can choose the second or the third option. However, in general, we ask you to choose those options as few as possible.
+Conversation context: ${dialog}
+Personality: ${persona}
+response 1: ${response1} response 2: ${response2}
+End your answer with the number of the option you choose, in the format [[option]].

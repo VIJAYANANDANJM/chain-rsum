@@ -20,11 +20,12 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
+from typing import Sequence
 
 from app.dialogue import ASSISTANT, USER, Session, Turn
 
 from ..annotations import AnnotationBundle, RetrievalAnnotation
-from .base import DialogueSample, Target, raw_dir
+from .base import NOT_MENTIONED, DialogueSample, Target, raw_dir
 
 FILE = "locomo10.json"
 _SESSION_RE = re.compile(r"^session_(\d+)$")
@@ -53,12 +54,19 @@ def evidence_sessions(evidence: list[str] | None) -> list[str]:
     return out
 
 
-def parse_sample(obj: dict, session: int = 0) -> DialogueSample:
+def parse_sample(
+    obj: dict,
+    session: int = 0,
+    *,
+    categories: Sequence[str] | None = None,
+    include_adversarial: bool = False,
+) -> DialogueSample:
     """Parse one LoCoMo conversation object.
 
     `session`: if > 0, keep only sessions 1..`session` and filter QA pairs to those
                whose evidence dialogue IDs all lie within 1..`session`. If <= 0,
-               keep all sessions and all answerable QA pairs (categories 1-4).
+               keep all sessions and answerable QA pairs (categories 1-4; category 5
+               when `include_adversarial=True`).
     """
     conv = obj["conversation"]
     speaker_a = conv.get("speaker_a", "Speaker A")
@@ -90,25 +98,33 @@ def parse_sample(obj: dict, session: int = 0) -> DialogueSample:
         if turns:
             past.append(Session(turns, session_id=n, meta={"date_time": dt}))
 
+    wanted_cats = {c.strip().lower() for c in categories if c.strip()} if categories else None
     qa_targets: list[Target] = []
     qa_meta: dict[int, dict] = {}
     for qi, q in enumerate(obj.get("qa", [])):
         cat = q.get("category")
-        if cat == 5 or "answer" not in q or q["answer"] is None:
+        cat_name = CATEGORY_NAMES.get(cat, str(cat))
+        is_adv = cat == 5
+        if is_adv and not include_adversarial:
+            continue
+        if not is_adv and ("answer" not in q or q["answer"] is None):
+            continue
+        if wanted_cats is not None and cat_name.lower() not in wanted_cats and str(cat).lower() not in wanted_cats:
             continue
         ev_sids = evidence_sessions(q.get("evidence"))
-        if session and session > 0:
+        if session and session > 0 and not is_adv:
             ev_nums = [int(s.split(":")[1]) for s in ev_sids]
             if not ev_nums or max(ev_nums) > max_sess:
                 continue
         question = str(q["question"]).strip()
-        answer = str(q["answer"]).strip()
+        answer = NOT_MENTIONED if is_adv else str(q["answer"]).strip()
         qa_targets.append(Target(turn_idx=qi, context=[Turn(USER, question)], reference=answer))
         qa_meta[qi] = {
             "category": cat,
-            "category_name": CATEGORY_NAMES.get(cat, str(cat)),
+            "category_name": cat_name,
+            "unanswerable": is_adv,
             "evidence": list(q.get("evidence") or []),
-            "evidence_sessions": ev_sids,
+            "evidence_sessions": [] if is_adv else ev_sids,
         }
 
     return DialogueSample(
@@ -130,6 +146,8 @@ def load_locomo(
     n: int | None = None,
     path: Path | None = None,
     sample_ids: list[str] | None = None,
+    categories: Sequence[str] | None = None,
+    include_adversarial: bool = False,
 ) -> list[DialogueSample]:
     """Load LoCoMo conversations. Pass `session=0` for all sessions (default)."""
     path = path or raw_dir("locomo") / FILE
@@ -142,7 +160,9 @@ def load_locomo(
         sid = str(obj.get("sample_id", ""))
         if wanted is not None and sid not in wanted:
             continue
-        out.append(parse_sample(obj, session=session))
+        out.append(parse_sample(
+            obj, session=session, categories=categories, include_adversarial=include_adversarial,
+        ))
         if n and len(out) >= n:
             break
     return out

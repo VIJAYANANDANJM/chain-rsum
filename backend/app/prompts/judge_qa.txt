@@ -1,0 +1,10 @@
+You are grading an AI assistant's answer to a question about the user's earlier conversations.
+Decide whether the assistant's answer is correct compared with the reference answer.
+Rules:
+1. It is correct if it gives the same information as the reference, even if worded differently or with extra detail.
+2. It is wrong if it gives different or outdated information, or only says it does not know.
+3. If the reference says the information was not mentioned, the answer is correct only if the assistant says it does not have that information (it must not guess).
+Reply with JSON: {"correct": true|false, "reason": "short reason"}
+[Question] ${question}
+[Reference answer] ${reference}
+[Assistant answer] ${prediction}

@@ -94,6 +94,8 @@ export interface LabProfile {
 export interface Preset {
   id: string;
   title: string;
+  description?: string;
+  available?: boolean;
   sessions: number;
   questions: { id: string; text: string; expect: string }[];
 }
@@ -109,9 +111,17 @@ export interface Node {
   created_at: string;
 }
 
+export interface MemoryCategory {
+  name: string;
+  description: string;
+  parent?: string | null;
+  status?: "active" | "split" | "merged";
+  merged_into?: string | null;
+}
+
 export interface MemoryView {
   profile: string;
-  categories: { name: string; description: string }[];
+  categories: MemoryCategory[];
   chains: Record<string, Node[]>;
   rsum: { memory: string; history: { session_id: string; memory: string }[] } | null;
   node_count: number;
@@ -144,6 +154,24 @@ export interface TraceDetail {
   tokens?: number;
   nodes?: string[];
   start?: { node_id: string; reason: "anchor" | "newest"; score: number | null }[];
+  action?: string;
+  assigned_to?: string;
+  via?: string;
+  nearest?: string;
+  gamma?: number;
+  similarity?: number;
+  label?: string;
+  version?: number;
+  sentences?: number;
+  split?: boolean;
+  subtopics?: string[];
+  children?: string[];
+  source?: string;
+  into?: string;
+  facts?: { category: string; speaker: string; fact: string }[];
+  delta?: string;
+  text?: string;
+  [key: string]: unknown;
 }
 
 /** Data of events streamed by POST /chats/{id}/messages. */
@@ -182,4 +210,145 @@ export interface ImportEventData {
   chat_id: number;
   imported_chats: number;
   profile: LabProfile;
+}
+
+/** GET /api/write-logs */
+export interface WriteLog {
+  id: number;
+  profile_id: string;
+  chat_id: number | null;
+  chat_title: string | null;
+  session_id: string;
+  engine: string;
+  status: "done" | "error";
+  events: TraceEvent[];
+  created_at: string;
+}
+
+/** GET /api/stats */
+export interface StatsView {
+  profile: string;
+  engines: {
+    engine: string;
+    replies: number;
+    avg_memory_tokens: number;
+    avg_llm_calls: number;
+    avg_prompt_tokens: number;
+    avg_latency_ms: number;
+    cached_share: number;
+    total_prompt_tokens: number;
+    total_completion_tokens: number;
+  }[];
+}
+
+// ------------------------------------------------------------------ Eval page
+export interface EvalOptions {
+  datasets: { id: string; label: string; task: "qa" | "response"; available: boolean }[];
+  engines: { id: string; label: string }[];
+  active: string | null;
+}
+
+export interface EvalEstimate {
+  samples: number;
+  items: number;
+  calls: number;
+  tokens: number;
+  groq_days: number;
+  per_engine: Record<string, { calls: number; tokens: number }>;
+}
+
+export interface RetrievalStats {
+  n: number;
+  mrr: number | null;
+  recall_at_k: Record<string, number | null>;
+  ndcg_at_k: Record<string, number | null>;
+  na_reason?: string | null;
+}
+
+export interface QACategoryStats {
+  n: number;
+  contains: number;
+  em: number;
+  f1: number;
+  abstained: number;
+}
+
+export interface QAStats {
+  n: number;
+  contains: number;
+  em: number;
+  f1: number;
+  abstained: number;
+  by_category: Record<string, QACategoryStats>;
+}
+
+export interface EngineResult {
+  n: number;
+  n_errors?: number;
+  n_total?: number;
+  n_answer_quality?: number;
+  dialogs: number;
+  f1?: number | null;
+  bleu1?: number | null;
+  bleu2?: number | null;
+  bertscore_f1?: number | null;
+  qa?: QAStats | null;
+  retrieval?: RetrievalStats | null;
+  factual?: { n: number; precision: number | null; recall: number | null; f1: number | null; na_reason?: string | null };
+  hallucination?: { n: number; rate: number | null; micro_rate?: number | null; na_reason?: string | null };
+  knowledge_updates?: { n: number; accuracy: number | null; na_reason?: string | null };
+  avg_memory_tokens: number | null;
+  avg_llm_calls_per_reply: number | null;
+  avg_prompt_tokens_per_reply: number | null;
+  avg_pred_words?: number | null;
+  avg_ref_words?: number | null;
+  stop_reasons?: Record<string, number>;
+}
+
+export interface StatComparison {
+  n: number;
+  status: string;
+  lower_is_better: boolean;
+  baseline_mean: number | null;
+  candidate_mean: number | null;
+  mean_diff: number | null;
+  relative_improvement_pct: number | null;
+  t_stat: number | null;
+  p_value: number | null;
+  ci_95_t: [number, number] | null;
+  ci_95_bootstrap: [number, number] | null;
+  direction: string;
+  significant: boolean | null;
+}
+
+export interface RunSummary {
+  task: "qa" | "response";
+  meta?: { dataset?: string; ks?: number[]; baseline?: string };
+  engines: Record<string, EngineResult>;
+  stats_vs_baseline?: {
+    baseline: string;
+    status: string;
+    comparisons: Record<string, Record<string, StatComparison>>;
+  };
+  judge?: {
+    single?: Record<string, { mean: number; lo: number; hi: number; n: number }>;
+    pairwise?: Record<string, { a: number; b: number; tie: number; n: number; a_win_rate: number }>;
+    qa?: Record<string, { accuracy: number; by_category: Record<string, number> }>;
+    qa_premature_stop_rate?: number;
+    audit?: Record<string, { fabricated_pct: number; incorrect_pct: number; missing_per_memory: number }>;
+  };
+}
+
+export interface EvalRun {
+  run_id: string;
+  dataset: string;
+  engines: string[];
+  model: string;
+  started_at: string;
+  status: "running" | "done" | "stopped" | "quota" | "error" | "unknown";
+  done: number | null;
+  total: number | null;
+  summary?: RunSummary | null;
+  log?: string[];
+  progress?: { error?: string | null } | null;
 }

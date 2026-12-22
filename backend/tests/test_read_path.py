@@ -23,7 +23,13 @@ from app.trace import Trace
 
 QA, QB, QC = ("What should I cook tonight?", "What was my job before the promotion?",
               "Hello, how are you?")
-Q_VEC = {QA: [0.2, 1, 0, 0], QB: [0, 0, 0.2, 1], QC: [0.5, 0.5, 0.5, 0.5]}
+Q_VEC = {
+    QA: [0.2, 1, 0, 0],
+    QB: [0, 0, 0.2, 1],
+    QC: [0.5, 0.5, 0.5, 0.5],
+    "Analyst at a bank.": [0, 0, 1, 0],
+    "Manager at a bank.": [0, 0, 0.3, 1],
+}
 
 
 class VecEmbed:
@@ -262,7 +268,7 @@ def test_dedupe_keeps_newest_full_and_trims_older():
 
 def test_build_prompt_and_render_memory():
     ctx = [Turn(USER, "hi"), Turn(ASSISTANT, "hello"), Turn(USER, QB)]
-    p = build_prompt("[Work v1, session 1] Analyst.", ctx)
+    p = build_prompt("[Work v1] Analyst.", ctx)
     assert "[User query] " + QB in p and "User: hi\nAssistant: hello" in p
     assert "(start of conversation)" in build_prompt("none", [Turn(USER, QA)])
     assert render_memory([]) == "none"
@@ -280,7 +286,7 @@ def test_engine_end_to_end_question_B(tmp_path):
     assert [i["role"] for i in reply.retrieval.items] == ["neighbour", "anchor"]
     assert reply.usage["total_calls"] == 5  # P_sel + 2 P_suf + P_nbr + P_r
     p_r = judge.prompts[-1]
-    assert "[Work v1, session 1] Analyst at a bank." in p_r and "[User query] " + QB in p_r
+    assert "[Work v1] Analyst at a bank." in p_r and "[User query] " + QB in p_r
     inj = [e for e in reply.trace if e["type"] == "memory_injected"][0]
     assert inj["stop_reason"] == "sufficient" and inj["tokens"] > 0
     assert db.query_one("SELECT COUNT(*) n FROM judge_log WHERE run_id='unit'")["n"] == 4
