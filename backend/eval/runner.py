@@ -204,6 +204,8 @@ def _chainrsum_overrides(args) -> dict:
         ("shared_link_sim", "shared_link_sim"),
         ("sel_fallback_sim", "sel_fallback_sim"),
         ("semantic_dedupe_sim", "semantic_dedupe_sim"),
+        ("local_judge", "local_judge"),
+        ("local_judge_conf", "local_judge_conf"),
     ):
         val = getattr(args, arg_name, None)
         if val is not None:
@@ -640,6 +642,10 @@ def main() -> int:
                     help="override P_sel cosine safety-net rescue threshold")
     ap.add_argument("--semantic-dedupe-sim", type=float, default=None,
                     help="override sentence cosine threshold for semantic deduplication")
+    ap.add_argument("--local-judge", action=argparse.BooleanOptionalAction, default=None,
+                    help="enable/disable distilled local judge routing (Review 3)")
+    ap.add_argument("--local-judge-conf", type=float, default=None,
+                    help="min confidence |2p-1| for local judge before LLM fallback")
     # Research-grade evaluation options (no extra LLM calls).
     ap.add_argument("--annotations", type=str, default=None,
                     help="path to ground-truth annotation JSON (retrieval/factual/hallucination/updates)")

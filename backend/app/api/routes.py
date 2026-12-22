@@ -292,6 +292,16 @@ def eval_csv(run_id: str, request: Request, user: dict = Depends(current_user)):
                headers={"Content-Disposition": f'attachment; filename="{run_id}-predictions.csv"'})
 
 
+@router.get("/eval/local-judge")
+def local_judge_status(request: Request, user: dict = Depends(current_user)):
+    return _ev(request).local_judge_status()
+
+
+@router.post("/eval/local-judge/distill")
+def distill_local_judge(request: Request, use_embed: bool = False, user: dict = Depends(current_user)):
+    return _eval_guard(_ev(request).distill_local_judge, use_embed)
+
+
 @router.get("/health")
 def health():
     return {"ok": True}

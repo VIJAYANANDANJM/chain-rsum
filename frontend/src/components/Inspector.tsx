@@ -396,6 +396,13 @@ function TraceView({
                   )}
                   {d.parse_ok === false && <span className="ml-1 text-warn">(fallback: all categories)</span>}
                   {d.mode && <span className="ml-1 font-mono text-[11px]">mode: {d.mode}</span>}
+                  {d.judge_source === "local" && <Badge tone="ok" className="ml-1">local judge</Badge>}
+                </Step>
+              );
+            case "local_judge_unavailable":
+              return (
+                <Step key={i} tone="warn" icon={<ArrowRight className="size-3" />} label="Local judge artifact not found">
+                  Using remote LLM judge fallback
                 </Step>
               );
             case "sel_rescue":
@@ -443,6 +450,7 @@ function TraceView({
                   icon={d.sufficient ? <Check className="size-3" /> : <X className="size-3" />}
                   label={`Enough memory? ${d.sufficient ? "Yes" : "No"} (P_suf, step ${d.step})`}
                 >
+                  {d.judge_source === "local" && <Badge tone="ok" className="mr-1.5">local</Badge>}
                   {!d.sufficient && d.missing ? `Missing: ${d.missing}` : null}
                 </Step>
               );
@@ -460,6 +468,7 @@ function TraceView({
                   icon={<CornerDownRight className="size-3" />}
                   label={`${d.added ? "Added" : "Skipped"} ${String(d.node_id).replace("#", " v")} (P_nbr)`}
                 >
+                  {d.judge_source === "local" && <Badge tone="ok" className="mr-1.5">local</Badge>}
                   {d.reason}
                 </Step>
               );

@@ -9,7 +9,7 @@ The app has two modes:
 - **Live**: ChainRsum as a real assistant. Your chats are in the sidebar; what matters is remembered across chats (memory is saved automatically when you switch chats or after 30 minutes idle).
 - **Lab**: research view. Compare Rsum and ChainRsum side by side, load the Health/Work demo or the 6-session stress test, end sessions explicitly and inspect the retrieval trace and the versioned chains. Lab uses separate sandbox memory.
 
-> Status: **Review 2 Complete** (D4 dynamic hierarchical categories + full Lab UI & Evaluation suite + BM25 & Flat-RAG baselines + semantic dedupe/shared-links/P_sel safety net). Docker packaging is intentionally deferred. See `CLAUDE.md` for architecture notes.
+> Status: **Review 3 Complete (100% Feature Scope)** — Review 1 + Review 2 + **Distilled Local Judge** trained from `judge_log` (`V9-LOCAL`, `V9-LOCAL-PURE`). Docker packaging is intentionally deferred. See `CLAUDE.md` for architecture notes.
 
 ## Requirements
 - Python 3.11+ (Docker image uses 3.11)
@@ -114,6 +114,7 @@ Ready when you see `Local: http://localhost:5173/`. The first start can take abo
 > - **Dynamic Hierarchical Categories (D4):** `P_split` subtopic splitting when chains fill up + sibling merging + multi-level interactive tree UI (`V9-FLAT` keeps flat categories for ablation).
 > - **Evaluation & Baselines:** `BM25Engine` (`bm25:k`), `FlatRAGEngine` dense baseline (`flat_rag:k`), 40-conv / 160-Q `probes` suite, `locomo` loader, `Recall@K`, `MRR`, `NDCG@K`, `Factual P/R/F1`, `Hallucination Rate`, `Knowledge Update Accuracy`, paired *t*-tests & bootstrap CIs, `eval/cost.py`, `eval/judge.py`, and the Web **Evaluation suite**.
 > - **Semantic Retrieval Improvements:** Embedding-based semantic deduplication (`semantic_dedupe_sim=0.88`, `V10-EXACT` disables semantic pass), semantic cross-category `shared_with` linking (`shared_link_sim=0.78`, bidirectional cross-session traversal), and `P_sel` cosine safety net (`sel_fallback_sim=0.72`) when LLM category selection falsely returns `[]`.
+> - **Distilled Local Judge (Review 3):** Extracts labeled `P_sel`, `P_suf`, `P_nbr` decisions from `judge_log`, trains calibrated local classifiers (`python -m scripts.distill_judge` or from the **Evaluation suite** UI), and routes high-confidence read-path decisions locally (`chainrsum:V9-LOCAL`, `chainrsum:V9-LOCAL-PURE`) to eliminate remote judge API calls (`total_calls` → 1 per reply) while escalating uncertain queries back to the LLM.
 
 ### Stopping and resetting
 - Stop either server with **Ctrl + C** in its terminal.
@@ -138,6 +139,7 @@ python -m eval.runner --dataset probes --n 5 --engines rsum,bm25:5,flat_rag,chai
 python -m eval.runner --dataset msc --n 10 --engines rsum,flat_rag,chainrsum                  # benchmark run
 python -m eval.judge --run-id <run_id> --mode pairwise --a chainrsum --b rsum                 # LLM judge
 python -m scripts.warm_demo                                                                   # warm Cached replay
+python -m scripts.distill_judge                                                               # distill local judge from judge_log
 ```
 Runs are saved in `data/runs/<run_id>/` and resume automatically when re-run with the same `--run-id`.
 

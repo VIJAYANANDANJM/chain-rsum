@@ -23,7 +23,8 @@ import { Sidebar } from "./Sidebar";
 import { Badge, Button, IconButton, LogoMark, Toasts, type Toast } from "./ui";
 
 const LAB_ENGINES = [
-  "compare", "chainrsum", "rsum", "bm25:5", "flat_rag", "flat_rag:3", "context_only",
+  "compare", "chainrsum", "chainrsum:V9-LOCAL", "chainrsum:V9-LOCAL-PURE",
+  "rsum", "bm25:5", "flat_rag", "flat_rag:3", "context_only",
   "chainrsum:V9-SPEC", "chainrsum:V9-FLAT", "chainrsum:V1", "chainrsum:V2", "chainrsum:V4",
   "chainrsum:V6", "chainrsum:V7", "chainrsum:V8", "chainrsum:V10", "chainrsum:V10-EXACT", "chainrsum:V11",
 ];

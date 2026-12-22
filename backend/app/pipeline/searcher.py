@@ -21,7 +21,7 @@ from ..memory.store import MemoryStore
 from ..trace import Trace
 from .config import ChainRsumConfig
 from .context import order_nodes
-from .judge import is_sufficient, neighbour_helps, select_categories
+from .judge import is_sufficient, neighbour_helps, resolve_local_judge, select_categories
 
 
 @dataclass
@@ -43,7 +43,7 @@ def _frontier(store: MemoryStore, nodes: list[Node], direction: str) -> list[Nod
 
 
 def search(query: str, store: MemoryStore, llm, embedder, cfg: ChainRsumConfig,
-           trace: Trace, db=None, run_id: str | None = None) -> SearchResult:
+           trace: Trace, db=None, run_id: str | None = None, local_judge=None) -> SearchResult:
     chains = store.chains()
     # Only active (leaf) categories are selectable; split parents remain reachable as
     # history through the tree-aware neighbours used by expansion (D4).
@@ -69,13 +69,27 @@ def search(query: str, store: MemoryStore, llm, embedder, cfg: ChainRsumConfig,
                    note="memory is empty")
         trace.emit("stop_reason", reason="no_memory")
         return SearchResult([], "no_memory")
-    selected, res = select_categories(llm, db, query, cats, run_id, store.profile)
-    trace.emit("categories_selected", categories=selected, available=[c.name for c in cats],
-               parse_ok=res.ok)
+
+    lj = local_judge if local_judge is not None else resolve_local_judge(cfg)
+    if cfg.local_judge and lj is None:
+        trace.emit("local_judge_unavailable", path=cfg.local_judge_path or "default")
+
     cached_q = None
-    if not selected and 0.0 < cfg.sel_fallback_sim <= 1.0:
+    if lj is not None and lj.embed_model and lj.embed_model == getattr(embedder, "model", ""):
         store.check_embed_model(getattr(embedder, "model", ""))
         cached_q = embedder.embed([query])[0]
+
+    selected, res = select_categories(
+        llm, db, query, cats, run_id, store.profile,
+        local_judge=lj, embedder=embedder, q_vec=cached_q, conf_threshold=cfg.local_judge_conf,
+    )
+    sel_src = "local" if str(res.raw).startswith("local_judge") else "llm"
+    trace.emit("categories_selected", categories=selected, available=[c.name for c in cats],
+               parse_ok=res.ok, judge_source=sel_src)
+    if not selected and 0.0 < cfg.sel_fallback_sim <= 1.0:
+        store.check_embed_model(getattr(embedder, "model", ""))
+        if cached_q is None:
+            cached_q = embedder.embed([query])[0]
         scored_cats: list[tuple[float, str]] = []
         for c in cats:
             vecs = [v for v in (c.embedding, chains[c.name][-1].embedding) if v is not None]
@@ -136,9 +150,13 @@ def search(query: str, store: MemoryStore, llm, embedder, cfg: ChainRsumConfig,
         ordered = order_nodes(m_ret, selected)
         if cfg.sufficiency:
             if changed:  # memory unchanged since last check -> same answer; skip the call
-                verdict, r = is_sufficient(llm, db, query, ordered, run_id, store.profile)
+                verdict, r = is_sufficient(
+                    llm, db, query, ordered, run_id, store.profile,
+                    local_judge=lj, embedder=embedder, q_vec=q, conf_threshold=cfg.local_judge_conf,
+                )
+                suf_src = "local" if str(r.raw).startswith("local_judge") else "llm"
                 trace.emit("sufficiency", step=step, sufficient=verdict["sufficient"],
-                           missing=verdict["missing"], parse_ok=r.ok,
+                           missing=verdict["missing"], parse_ok=r.ok, judge_source=suf_src,
                            memory=[n.node_id for n in ordered])
                 if verdict["sufficient"]:
                     stop = "sufficient"
@@ -166,10 +184,13 @@ def search(query: str, store: MemoryStore, llm, embedder, cfg: ChainRsumConfig,
             if not cfg.sufficiency and len(m_ret) >= cfg.fixed_k:
                 break
             visited.add(cand.node_id)
-            d, r = neighbour_helps(llm, db, query, order_nodes(m_ret, selected), cand, run_id,
-                                   store.profile)
+            d, r = neighbour_helps(
+                llm, db, query, order_nodes(m_ret, selected), cand, run_id, store.profile,
+                local_judge=lj, embedder=embedder, q_vec=q, conf_threshold=cfg.local_judge_conf,
+            )
+            nbr_src = "local" if str(r.raw).startswith("local_judge") else "llm"
             trace.emit("expand", step=step, node_id=cand.node_id, via=via, added=d["add"],
-                       reason=d["reason"], parse_ok=r.ok)
+                       reason=d["reason"], parse_ok=r.ok, judge_source=nbr_src)
             if d["add"]:
                 m_ret.append(cand)
                 roles[cand.node_id] = via

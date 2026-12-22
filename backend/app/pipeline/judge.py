@@ -9,9 +9,28 @@ All three go through `judge_json`, so every call is logged to `judge_log`
 """
 from __future__ import annotations
 
+from pathlib import Path
+
+from ..config import get_settings
+from ..llm.json_utils import JsonResult
 from ..llm.judge_log import judge_json
 from ..memory.models import Category, Node
 from ..prompts import render
+from .config import ChainRsumConfig
+from .local_judge import DistilledJudge
+
+
+def resolve_local_judge(cfg: ChainRsumConfig) -> DistilledJudge | None:
+    """Load the distilled local judge if `cfg.local_judge` is enabled and file exists."""
+    if not cfg.local_judge:
+        return None
+    p = Path(cfg.local_judge_path) if cfg.local_judge_path else get_settings().distilled_judge_path
+    if not p.exists():
+        return None
+    try:
+        return DistilledJudge.load(p)
+    except Exception:  # noqa: BLE001 - safely fall back to remote LLM if file is corrupt
+        return None
 
 
 def _bool(v) -> bool:
@@ -38,8 +57,18 @@ def render_nodes(nodes: list[Node]) -> str:
     return "\n".join(f"{node_label(n)} {n.text}" for n in nodes)
 
 
-def select_categories(llm, db, query: str, categories: list[Category], run_id=None, profile=None):
+def select_categories(llm, db, query: str, categories: list[Category], run_id=None, profile=None,
+                      *, local_judge: DistilledJudge | None = None, embedder=None,
+                      q_vec=None, conf_threshold: float = 0.55):
     """Returns (selected names in the store's spelling, JsonResult)."""
+    if local_judge is not None:
+        pred = local_judge.predict_sel(
+            query, categories, embedder=embedder, q_vec=q_vec, conf_threshold=conf_threshold,
+        )
+        if pred is not None:
+            picked, conf = pred
+            return picked, JsonResult(picked, ok=True, raw=f"local_judge:{conf:.3f}", attempts=0)
+
     names = {c.name.lower(): c.name for c in categories}
     leaf_counts: dict[str, list[str]] = {}
     for c in categories:  # "Sleep" also selects "Health › Sleep" when unambiguous
@@ -73,7 +102,17 @@ def select_categories(llm, db, query: str, categories: list[Category], run_id=No
     return res.value, res
 
 
-def is_sufficient(llm, db, query: str, memory: list[Node], run_id=None, profile=None):
+def is_sufficient(llm, db, query: str, memory: list[Node], run_id=None, profile=None,
+                  *, local_judge: DistilledJudge | None = None, embedder=None,
+                  q_vec=None, conf_threshold: float = 0.55):
+    if local_judge is not None:
+        pred = local_judge.predict_suf(
+            query, memory, embedder=embedder, q_vec=q_vec, conf_threshold=conf_threshold,
+        )
+        if pred is not None:
+            verdict, conf = pred
+            return verdict, JsonResult(verdict, ok=True, raw=f"local_judge:{conf:.3f}", attempts=0)
+
     def validate(x):
         return {"sufficient": _bool(x["sufficient"]), "missing": str(x.get("missing") or "")}
 
@@ -86,7 +125,16 @@ def is_sufficient(llm, db, query: str, memory: list[Node], run_id=None, profile=
 
 
 def neighbour_helps(llm, db, query: str, memory: list[Node], candidate: Node, run_id=None,
-                    profile=None):
+                    profile=None, *, local_judge: DistilledJudge | None = None, embedder=None,
+                    q_vec=None, conf_threshold: float = 0.55):
+    if local_judge is not None:
+        pred = local_judge.predict_nbr(
+            query, memory, candidate, embedder=embedder, q_vec=q_vec, conf_threshold=conf_threshold,
+        )
+        if pred is not None:
+            verdict, conf = pred
+            return verdict, JsonResult(verdict, ok=True, raw=f"local_judge:{conf:.3f}", attempts=0)
+
     def validate(x):
         return {"add": _bool(x["add"]), "reason": str(x.get("reason") or "")}
 

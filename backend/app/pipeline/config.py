@@ -51,6 +51,11 @@ class ChainRsumConfig:
     sel_fallback_k: int = 2            # max categories rescued by cosine safety net
     semantic_dedupe_sim: float = 0.88  # sentence cosine threshold for semantic dedupe (<=0 disables)
 
+    # ---- distilled local judge routing (Review 3) -----------------------
+    local_judge: bool = False          # use distilled local judge from judge_log when artifact exists
+    local_judge_conf: float = 0.55     # min confidence |2p - 1| before escalating uncertain calls to LLM
+    local_judge_path: str = ""         # optional path override (empty = Settings.distilled_judge_path)
+
     def to_dict(self) -> dict:
         return asdict(self)
 
@@ -74,6 +79,9 @@ VARIANTS: dict[str, ChainRsumConfig] = {
     "V9-SPEC": replace(FULL, anchors_per_chain=1, include_newest=False),
     # Flat categories (no split/merge): isolates the effect of the hierarchy (D4).
     "V9-FLAT": replace(FULL, hierarchy=False),
+    # Distilled local judge trained from judge_log (Review 3): confidence-gated vs 100% local.
+    "V9-LOCAL": replace(FULL, local_judge=True, local_judge_conf=0.55),
+    "V9-LOCAL-PURE": replace(FULL, local_judge=True, local_judge_conf=0.0),
 }
 
 

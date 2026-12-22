@@ -19,6 +19,8 @@ RUN_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,120}$")
 ENGINE_CHOICES = [
     ("rsum", "Rsum (paper baseline)"),
     ("chainrsum", "ChainRsum (full)"),
+    ("chainrsum:V9-LOCAL", "ChainRsum · local judge (hybrid)"),
+    ("chainrsum:V9-LOCAL-PURE", "ChainRsum · local judge (100% local)"),
     ("chainrsum:V9-SPEC", "ChainRsum · spec original start (top-1)"),
     ("chainrsum:V9-FLAT", "ChainRsum · flat categories"),
     ("chainrsum:V11", "ChainRsum · no sufficiency check"),
@@ -244,3 +246,35 @@ class EvalService:
 
             rescore_run_dir(d, quiet=True)
         return p.read_text(encoding="utf-8")
+
+    # ------------------------------------------------- distilled local judge
+    def local_judge_status(self) -> dict:
+        from ..pipeline.local_judge import DistilledJudge, judge_log_counts
+
+        counts = judge_log_counts(self.registry.db)
+        p = self.s.distilled_judge_path
+        out: dict = {"path": str(p), "trained": False, "log_counts": counts}
+        if p.exists():
+            try:
+                m = DistilledJudge.load(p)
+                out.update({
+                    "trained": True,
+                    "embed_model": m.embed_model,
+                    "trained_on_rows": m.trained_on_rows,
+                    "created_at": m.created_at,
+                    "heads": {k: h.metrics for k, h in m.heads.items()},
+                })
+            except Exception as exc:  # noqa: BLE001
+                out["error"] = str(exc)
+        return out
+
+    def distill_local_judge(self, use_embed: bool = False, min_rows: int = 2) -> dict:
+        from ..pipeline.local_judge import DistilledJudge
+
+        emb = self._embedder_factory() if use_embed else None
+        try:
+            model = DistilledJudge.train_from_db(self.registry.db, embedder=emb, min_rows=min_rows)
+        except ValueError as exc:
+            raise EvalError(str(exc)) from None
+        model.save(self.s.distilled_judge_path)
+        return self.local_judge_status()

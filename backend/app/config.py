@@ -73,11 +73,16 @@ class Settings(BaseSettings):
     # --- Storage ----------------------------------------------------------
     data_dir: Path = Field(default=REPO_ROOT / "data")
     db_path: Path | None = None  # default: <data_dir>/chainrsum.db
+    local_judge_path: Path | None = None  # default: <data_dir>/distilled_judge.json
     llm_cache: bool = True
 
     @property
     def database_path(self) -> Path:
         return self.db_path or (self.data_dir / "chainrsum.db")
+
+    @property
+    def distilled_judge_path(self) -> Path:
+        return self.local_judge_path or (self.data_dir / "distilled_judge.json")
 
 
 @lru_cache

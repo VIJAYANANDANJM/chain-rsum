@@ -171,6 +171,7 @@ export interface TraceDetail {
   facts?: { category: string; speaker: string; fact: string }[];
   delta?: string;
   text?: string;
+  judge_source?: "local" | "llm";
   [key: string]: unknown;
 }
 
@@ -351,4 +352,25 @@ export interface EvalRun {
   summary?: RunSummary | null;
   log?: string[];
   progress?: { error?: string | null } | null;
+}
+
+export interface LocalJudgeHeadMetrics {
+  accuracy: number;
+  f1: number;
+  brier: number;
+  n_examples: number;
+  positives: number;
+  eval_mode: "holdout" | "in_sample";
+  eval_n: number;
+}
+
+export interface LocalJudgeStatus {
+  path: string;
+  trained: boolean;
+  embed_model?: string;
+  trained_on_rows?: number;
+  created_at?: string;
+  heads?: Record<string, LocalJudgeHeadMetrics>;
+  log_counts: { P_sel: number; P_suf: number; P_nbr: number; total: number };
+  error?: string;
 }

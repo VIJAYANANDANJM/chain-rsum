@@ -31,10 +31,12 @@ backend/
   app/memory/            models.py (Category tree fields + Node), store.py (MemoryStore: append-only
                          chains, D4 status/parent/checked_version, bidirectional shared_links),
                          embedder.py (category_text, best_match)
-  app/pipeline/          config.py (ChainRsumConfig + VARIANTS V1..V11, V9-SPEC, V9-FLAT, V10-EXACT),
+  app/pipeline/          config.py (ChainRsumConfig + VARIANTS V1..V11, V9-SPEC, V9-FLAT, V9-LOCAL, V10-EXACT),
                          categorizer.py (P_cat + active-leaf γ-merge), hierarchy.py (D4 split/merge),
                          updater.py (P_m + rule-based delta), writer.py (write_session = W1-W8 + semantic links),
-                         judge.py (P_sel/P_suf/P_nbr via judge_json), searcher.py (R2-R7 + P_sel safety net),
+                         judge.py (P_sel/P_suf/P_nbr via judge_json or DistilledJudge),
+                         local_judge.py (judge_log extraction, NumPy logistic distillation, confidence gating),
+                         searcher.py (R2-R7 + P_sel safety net + local judge routing),
                          context.py (exact + semantic dedupe R8, render_memory, build_prompt P_r)
   app/llm/               provider abstraction
     base.py              LLMClient / EmbedClient protocols, ChatResult, LLMError, cosine
@@ -54,7 +56,7 @@ backend/
   app/api/               routes.py (all /api routes including /write-logs, /stats, /eval/*), deps.py
   app/main.py            create_app() + idle sweeper; `uvicorn app.main:app`
   scripts/               check_providers.py, demo_scenario.py, write_demo.py, calibrate_gamma.py,
-                         generate_probes.py, warm_demo.py
+                         generate_probes.py, warm_demo.py, distill_judge.py
   eval/datasets/         msc.py, carecall.py, locomo.py, probes.py -> DialogueSample(past_sessions, current, targets())
   eval/probes/           changing_facts_v1.json (40 conversations / 160 questions), specs.py, REVIEW.md
   eval/annotations.py    structured ground-truth schemas (retrieval, factual, hallucination, knowledge updates)
@@ -88,6 +90,7 @@ Raw datasets live in `data/raw/{msc,carecall,locomo}/` (download URLs in each lo
 - Benchmark: `../.venv/Scripts/python -m eval.runner --dataset msc --session 5 --n 20 --engines rsum,chainrsum,bm25:5,flat_rag [--style chat] [--max-targets K] [--estimate] [--run-id ID]` (same run id resumes)
 - LLM judge: `../.venv/Scripts/python -m eval.judge --run-id ID --mode single|pairwise|qa|audit [--a chainrsum --b rsum]`
 - Warm demo cache: `../.venv/Scripts/python -m scripts.warm_demo [--presets health_work] [--check]`
+- Distill local judge: `../.venv/Scripts/python -m scripts.distill_judge [--no-embed] [--export-jsonl PATH]`
 - Set `PYTHONIOENCODING=utf-8` on Windows when piping output (emoji in model replies).
 - Web app: `cd backend && ../.venv/Scripts/python -m uvicorn app.main:app --reload --port 8000` + `cd frontend && npm run dev` (http://localhost:5173, proxies /api). Frontend checks: `npx tsc -b && npx eslint . && npm run build`.
 - Docker: intentionally deferred for now (Review 2 focuses on core features & evaluation).
@@ -102,7 +105,7 @@ The chat/decision provider+model is selectable per request (`make_llm(provider, 
 - All LLM calls go through `make_llm()` → `CachedLLM.chat(..., purpose=...)`; temperature 0 for decisions and generation.
 - Write path: facts are assigned to an existing active category by exact name (or routed via active leaves), else merged if cosine(name+example facts) >= γ, else a new chain (deferred until update + embedding succeed so failures leave no orphan categories). Within-category dedupe and exact same-session `shared_with` links use `_norm()`, augmented by semantic cross-category `shared_with` linking when node embedding cosine >= `shared_link_sim` (0.78). `P_m` retries once if output exceeds `K` sentences. When D4 `hierarchy=True`, full chains trigger `maybe_split()` (`P_split`) into subtopics and small similar siblings merge via `maybe_merge()`. `MemoryStore.shared_links()` traverses both forward and reverse cross-session links. `store.check_embed_model()` rejects mismatched embedding models loudly.
 - Read path: P_sel ([] = no memory unless rescued by `sel_fallback_sim` cosine safety net, logging `sel_rescue`) -> top-k similar ∪ newest per selected chain (default k=2; V9-SPEC uses top-1 only) -> loop {P_suf; if NO expand neighbours (P_nbr per candidate, tree-aware across splits); if chains exhausted follow `shared_with`} -> exact + semantic `dedupe` (`semantic_dedupe_sim=0.88`, `V10-EXACT` disables semantic pass, `V10` disables all dedupe) -> P_r with only retrieved nodes.
-- Variants (spec §9.4 + D2 + D4): V1 latest_all, V2 all_nodes, V4 newest_selected, V6 start context only, V7 older-only expansion, V8 no shared jump, V9 = full (default), V10 no dedupe, V10-EXACT exact dedupe only, V11 fixed_k=4 instead of P_suf, V9-SPEC original top-1 anchor only, V9-FLAT flat categories (`hierarchy=False`). Baselines: `rsum`, `bm25[:k]`, `flat_rag[:k]`, `context_only`.
+- Variants (spec §9.4 + D2 + D4): V1 latest_all, V2 all_nodes, V4 newest_selected, V6 start context only, V7 older-only expansion, V8 no shared jump, V9 = full (default), V10 no dedupe, V10-EXACT exact dedupe only, V11 fixed_k=4 instead of P_suf, V9-SPEC original top-1 anchor only, V9-FLAT flat categories (`hierarchy=False`), V9-LOCAL confidence-gated distilled local judge (`local_judge=True, local_judge_conf=0.55`), V9-LOCAL-PURE 100% local judge (`local_judge_conf=0.0`). Baselines: `rsum`, `bm25[:k]`, `flat_rag[:k]`, `context_only`.
 - Trace events (read): categories_selected, anchor{score}, sufficiency{step, sufficient, missing}, expand{node_id, via, added, reason}, shared_jump, stop_reason, dedupe, memory_injected, response.
 - JSON mode: P_sel and P_cat answer with JSON arrays, which Groq's JSON mode rejects (HTTP 400), so they run with `json_mode=False` (tolerant parser + retry); P_suf/P_nbr use JSON mode.
 - Web app: SSE events from POST /chats/{id}/messages: user_message, trace{engine,...}, token{engine,text}, reply{engine,message}, error{engine,message,daily,model_status}, done. Memory session ids are `c<chat_id>.s<n>`; only messages after `chats.written_upto_id` are written.
@@ -138,4 +141,4 @@ The chat/decision provider+model is selectable per request (`make_llm(provider, 
 
 ## Status
 - Phase order (plan §6, §6c, §6d): 0 setup, 1 Rsum, 2 write path, 3 read path, 4a backend API, 4b core UI, **★ Review 1 (~40%): freeze branch + tag `review-1`**, 4c full UI + Docker, 4d dynamic hierarchical categories, 5 eval harness (build only), 6 demo polish, **7 all metric runs + analysis + report**. Phases 0-6 are verified by unit tests and functional checks only.
-- Done (Review 1 + Review 2): Phases 0-6 code complete — D2, D3, Phase A hardening, D4 dynamic hierarchical categories, full Lab UI (`Writes`/`Stats`, `Cached replay`, `EvalPage`, `ErrorBoundary`, `warm_demo.py`, `job_history` + `carecall_health` presets), `BM25Engine` & `FlatRAGEngine` dense baseline, `probes` (40 conv / 160 Q) + `locomo` + research-grade metrics + paired stats + `eval/judge.py` + `eval/cost.py`, semantic deduplication, semantic `shared_with`, and `P_sel` cosine safety net. **171 backend tests** passing via `pytest -q`, clean `tsc -b`, `eslint`, and production Vite build. Docker deferred by user choice; full Phase 7 live API benchmark runs pending quota/execution.
+- Done (Review 1 + Review 2 + Review 3): Phases 0-6 code complete plus **Distilled Local Judge** (`local_judge.py`, `scripts/distill_judge.py`, `V9-LOCAL`, `V9-LOCAL-PURE`, `EvalPage` distill panel) trained directly from `judge_log` with confidence gating so `P_sel`/`P_suf`/`P_nbr` can run locally with 0 remote judge API calls (`P_r` only). Full backend pytest suite and frontend `tsc -b`/`eslint`/`vite build` passing cleanly. Docker deferred; live Phase 7 multi-dataset runs pending quota execution.

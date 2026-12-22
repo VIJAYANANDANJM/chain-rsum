@@ -1,7 +1,9 @@
-import { ArrowLeft, Calculator, Download, Play, Square } from "lucide-react";
+import { ArrowLeft, Calculator, Cpu, Download, Play, Square } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiError } from "../lib/api";
-import type { EngineResult, EvalEstimate, EvalOptions, EvalRun, ModelChoice, RunSummary } from "../lib/types";
+import type {
+  EngineResult, EvalEstimate, EvalOptions, EvalRun, LocalJudgeStatus, ModelChoice, RunSummary,
+} from "../lib/types";
 import { cx, engineLabel } from "../lib/util";
 import { Badge, Button, Spinner } from "./ui";
 
@@ -38,9 +40,15 @@ export function EvalPage({
   const [style, setStyle] = useState<"paper" | "chat">("paper");
   const [est, setEst] = useState<EvalEstimate | null>(null);
   const [busy, setBusy] = useState(false);
+  const [localJudge, setLocalJudge] = useState<LocalJudgeStatus | null>(null);
+  const [distilling, setDistilling] = useState(false);
 
   const loadRuns = useCallback(() => {
     api<EvalRun[]>("/eval/runs").then(setRuns).catch(() => {});
+  }, []);
+
+  const loadLocalJudge = useCallback(() => {
+    api<LocalJudgeStatus>("/eval/local-judge").then(setLocalJudge).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -48,7 +56,8 @@ export function EvalPage({
       .then(setOpts)
       .catch(() => toast("Could not load evaluation options.", "danger"));
     loadRuns();
-  }, [loadRuns, toast]);
+    loadLocalJudge();
+  }, [loadRuns, loadLocalJudge, toast]);
 
   useEffect(() => {
     if (!selected && runs[0]) setSelected(runs[0].run_id);
@@ -117,6 +126,19 @@ export function EvalPage({
   const toggle = (id: string) => setEngines((es) => (es.includes(id) ? es.filter((x) => x !== id) : [...es, id]));
   const field = "h-9 w-full rounded-lg border border-line bg-bg px-2.5 text-[13px] focus:border-accent focus:outline-none";
 
+  async function distill() {
+    setDistilling(true);
+    try {
+      const next = await api<LocalJudgeStatus>("/eval/local-judge/distill", { method: "POST" });
+      setLocalJudge(next);
+      toast(`Distilled local judge from ${next.trained_on_rows ?? 0} teacher rows.`, "ok");
+    } catch (err) {
+      toast(err instanceof ApiError ? err.message : "Could not distill local judge", "danger");
+    } finally {
+      setDistilling(false);
+    }
+  }
+
   return (
     <div className="mx-auto w-full max-w-5xl px-4 py-6">
       <button
@@ -130,6 +152,41 @@ export function EvalPage({
         Benchmark Rsum, ChainRsum variants, BM25 and Flat-RAG on standard and synthetic benchmarks. Runs execute
         in the background, resume across interruptions, and report paired statistics.
       </p>
+
+      {localJudge && (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-elevated px-4 py-3 shadow-[var(--shadow-xs)]">
+          <div className="min-w-0 space-y-0.5">
+            <div className="flex items-center gap-2 text-[13px] font-semibold">
+              <Cpu className="size-4 text-accent" />
+              <span>Distilled Local Judge (<code className="font-mono text-[12px]">judge_log</code>)</span>
+              <Badge tone={localJudge.trained ? "ok" : "neutral"}>
+                {localJudge.trained ? "ready" : "not trained"}
+              </Badge>
+            </div>
+            <p className="text-[12px] text-muted">
+              Logged teacher calls: <span className="font-mono text-fg">{localJudge.log_counts.total}</span>{" "}
+              (P_sel {localJudge.log_counts.P_sel} · P_suf {localJudge.log_counts.P_suf} · P_nbr {localJudge.log_counts.P_nbr})
+              {localJudge.trained && localJudge.heads && (
+                <>
+                  {" · "}Agreement:{" "}
+                  {Object.entries(localJudge.heads)
+                    .map(([k, h]) => `${k} ${h.accuracy.toFixed(0)}%`)
+                    .join(" · ")}
+                </>
+              )}
+            </p>
+          </div>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={distill}
+            loading={distilling}
+            disabled={localJudge.log_counts.total < 2}
+          >
+            Distill from judge_log
+          </Button>
+        </div>
+      )}
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[340px_1fr]">
         {/* New run configuration */}

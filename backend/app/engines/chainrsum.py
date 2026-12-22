@@ -27,7 +27,7 @@ class ChainRsumEngine(MemoryEngine):
     def __init__(self, llm, *, embedder=None, store: MemoryStore | None = None,
                  cfg: ChainRsumConfig | None = None, variant: str | None = None,
                  style: str = "paper", log_db: Database | None = None,
-                 run_id: str | None = None):
+                 run_id: str | None = None, local_judge=None):
         super().__init__(llm, style=style)
         if embedder is None:
             from ..llm.factory import make_embedder
@@ -39,6 +39,7 @@ class ChainRsumEngine(MemoryEngine):
                                           embed_model=getattr(embedder, "model", ""))
         self.log_db = log_db if log_db is not None else get_db()  # judge_log destination
         self.run_id = run_id
+        self.local_judge = local_judge
 
     # ---- write path (W1-W8) ---------------------------------------------
     def write(self, session: Session, trace: Trace | None = None) -> None:
@@ -47,7 +48,7 @@ class ChainRsumEngine(MemoryEngine):
     # ---- read path (R1-R10) ---------------------------------------------
     def read(self, query: str, context: list[Turn], trace: Trace) -> Retrieval:
         res = search(query, self.store, self.llm, self.embedder, self.cfg, trace,
-                     db=self.log_db, run_id=self.run_id)
+                     db=self.log_db, run_id=self.run_id, local_judge=self.local_judge)
         if self.cfg.dedupe:
             items, removed = dedupe(
                 res.nodes,
