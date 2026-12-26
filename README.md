@@ -125,7 +125,7 @@ Ready when you see `Local: http://localhost:5173/`. The first start can take abo
 |---|---|
 | Frontend shows "Could not reach the server" / login fails | Backend isn't running. Start terminal 1 and check http://127.0.0.1:8000/api/health |
 | `address already in use` / port 8000 or 5173 busy | Another copy is still running. Close it, or use other ports: backend `--port 8001`, then the frontend with `$env:CHAINRSUM_API="http://127.0.0.1:8001"; npm run dev -- --port 5174` (PowerShell) or `CHAINRSUM_API=http://127.0.0.1:8001 npm run dev -- --port 5174` (bash) |
-| Reply says the model reached its **daily free limit** | Groq allows ~200k tokens/day per model. Pick another model in the picker (e.g. another Groq model or `gemini-3.8-flash`) |
+| Reply says the model reached its **daily free limit** | Groq free tier enforces a rolling **100 requests/day (RPD)** cap per model (and token/min limits). Pick another model in the picker, or host `Qwen/Qwen2.5-14B-Instruct-AWQ` via `openai_compat` (see `.env.example`). |
 | Gemini model shows **unavailable** or 503 "high demand" | Some listed Gemini models don't work for new accounts, and the service is sometimes overloaded. Use a Groq model |
 | Memory notifications never appear | Embeddings need `GOOGLE_API_KEY` in `.env`. Check the backend terminal for errors |
 
