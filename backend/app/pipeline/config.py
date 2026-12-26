@@ -35,6 +35,9 @@ class ChainRsumConfig:
     fixed_k: int = 4
     shared_fallback: bool = True  # jump via shared_with when chains are exhausted [V9 vs V8]
     dedupe: bool = True         # remove repeated sentences across retrieved nodes [V10]
+    dedupe_mode: str = "exact"  # "exact" | "overlap" | "embed"
+    dedupe_overlap_threshold: float = 0.70
+    dedupe_embed_threshold: float = 0.85
     t_max: int = 6              # max expansion steps per query
 
     def to_dict(self) -> dict:

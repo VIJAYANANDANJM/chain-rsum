@@ -32,7 +32,7 @@ from app.pipeline.config import ChainRsumConfig, variant as get_variant
 from app.trace import Trace
 
 from .annotations import load_annotations
-from .datasets import build_locomo_annotations, load_dataset
+from .datasets import load_dataset
 from .metrics import DEFAULT_KS, score_pairs
 from .report import evaluate_run, render_markdown_report
 
@@ -173,6 +173,9 @@ def _chainrsum_overrides(args) -> dict:
         ("fixed_k", "fixed_k"),
         ("t_max", "t_max"),
         ("grounded", "grounded_pm"),
+        ("dedupe_mode", "dedupe_mode"),
+        ("dedupe_overlap_threshold", "dedupe_overlap_threshold"),
+        ("dedupe_embed_threshold", "dedupe_embed_threshold"),
     ):
         val = getattr(args, arg_name, None)
         if val is not None:
@@ -243,19 +246,24 @@ def summarize(rows: list[dict], mem_rows: list[dict] | None = None) -> dict:
 
 def print_summary(summary: dict) -> None:
     engines = summary.get("engines", summary)
-    hdr = f"{'engine':<14}{'n':>5}{'err':>5}{'dlg':>5}{'F1':>8}{'BLEU-1':>8}{'BLEU-2':>8}{'mem tok':>9}{'calls':>7}{'pred w':>8}{'ref w':>7}"
+    hdr = (f"{'engine':<14}{'n':>5}{'err':>5}{'dlg':>5}{'F1':>8}{'BLEU-1':>8}{'BLEU-2':>8}"
+           f"{'BERT-F1':>9}{'mem tok':>9}{'0-mem%':>8}{'calls':>7}{'pred w':>8}{'ref w':>7}")
     print(hdr + "\n" + "-" * len(hdr))
-    fmt = lambda v, d=2: "N/A".rjust(8) if v is None else f"{v:8.{d}f}"  # noqa: E731
+    fmt = lambda v, d=2, w=8: "N/A".rjust(w) if v is None else f"{v:{w}.{d}f}"  # noqa: E731
     for eng, m in engines.items():
+        bs_f1 = (m.get("bertscore") or {}).get("f1")
+        zm = m.get("zero_memory_rate")
+        zm_s = "N/A".rjust(8) if zm is None else f"{zm:7.1f}%"
         tok_s = "N/A".rjust(9) if m.get("avg_memory_tokens") is None else f"{m['avg_memory_tokens']:9.0f}"
         call_s = "N/A".rjust(7) if m.get("avg_llm_calls_per_reply") is None else f"{m['avg_llm_calls_per_reply']:7.2f}"
         print(f"{eng:<14}{m['n']:>5}{m.get('n_errors', 0):>5}{m['dialogs']:>5}"
               f"{fmt(m.get('f1'))}{fmt(m.get('bleu1'))}{fmt(m.get('bleu2'))}"
-              f"{tok_s}{call_s}{fmt(m.get('avg_pred_words'), 1)}{fmt(m.get('avg_ref_words'), 1)}")
+              f"{fmt(bs_f1, 2, 9)}{tok_s}{zm_s}{call_s}{fmt(m.get('avg_pred_words'), 1)}{fmt(m.get('avg_ref_words'), 1)}")
 
 
 def _write_report(out: Path, *, dataset: str, annotations, ks, baseline: str,
-                  n_boot: int, seed: int, meta: dict) -> dict:
+                  n_boot: int, seed: int, meta: dict,
+                  compute_bertscore: bool = False, bertscore_model: str | None = None) -> dict:
     pred_path = out / "predictions.jsonl"
     mem_path = out / "memories.jsonl"
     rows = _read_jsonl(pred_path)
@@ -263,6 +271,7 @@ def _write_report(out: Path, *, dataset: str, annotations, ks, baseline: str,
     report = evaluate_run(
         rows, mem_rows, dataset=dataset, annotations=annotations,
         ks=ks, baseline=baseline, n_boot=n_boot, seed=seed, meta=meta,
+        compute_bertscore=compute_bertscore, bertscore_model=bertscore_model,
     )
     (out / "summary.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     md = render_markdown_report(report)
@@ -286,13 +295,13 @@ def run(args) -> int:
         dataset = cfg.get("dataset", args.dataset)
         if args.annotations:
             ann = load_annotations(args.annotations, expected_dataset=dataset)
-        elif dataset == "locomo":
-            ann = build_locomo_annotations(load_dataset("locomo", session=cfg.get("session", 0), n=cfg.get("n")))
         else:
             ann = None
         _write_report(
             out, dataset=dataset, annotations=ann, ks=ks,
             baseline=args.baseline, n_boot=args.bootstrap_samples, seed=args.seed, meta=cfg,
+            compute_bertscore=getattr(args, "bertscore", False),
+            bertscore_model=getattr(args, "bertscore_model", None),
         )
         print(f"\nUpdated {out / 'summary.json'} and {out / 'report.md'}")
         return 0
@@ -344,8 +353,6 @@ def run(args) -> int:
     done = {(r["engine"], r["dialog_id"], r["turn_idx"]) for r in _read_jsonl(pred_path)}
     mem_done = {(r["engine"], r["dialog_id"]) for r in _read_jsonl(mem_path)}
     samples = load_dataset(args.dataset, session=args.session, n=args.n)
-    if ann is None and args.dataset == "locomo":
-        ann = build_locomo_annotations(samples)
     print(f"run {run_id}: {len(samples)} dialogs x {engines} | {llm.provider}/{llm.model} "
           f"| {len(done)} predictions already done\n-> {out}")
 
@@ -414,15 +421,17 @@ def run(args) -> int:
     _write_report(
         out, dataset=args.dataset, annotations=ann, ks=ks,
         baseline=args.baseline, n_boot=args.bootstrap_samples, seed=args.seed, meta=cfg_meta,
+        compute_bertscore=getattr(args, "bertscore", False),
+        bertscore_model=getattr(args, "bertscore_model", None),
     )
     return 0
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--dataset", default="msc", choices=["msc", "carecall", "locomo"])
+    ap.add_argument("--dataset", default="msc", choices=["msc", "carecall"])
     ap.add_argument("--session", type=int, default=5,
-                    help="eval session for MSC/CareCall; max sessions for LoCoMo (0 = all)")
+                    help="eval session for MSC/CareCall")
     ap.add_argument("--n", type=int, default=20, help="number of dialogues")
     ap.add_argument("--max-targets", type=int, default=0, help="cap targets per dialogue (0 = all)")
     ap.add_argument("--engines", default="rsum",
@@ -446,7 +455,17 @@ def main() -> int:
     ap.add_argument("--t-max", type=int, default=None, help="override max reflective loop steps")
     ap.add_argument("--grounded", action=argparse.BooleanOptionalAction, default=None,
                     help="enable/disable D3 P_m grounding instruction (for ablation)")
+    ap.add_argument("--dedupe-mode", default=None, choices=["exact", "overlap", "embed"],
+                    help="override dedupe mode (default: exact)")
+    ap.add_argument("--dedupe-overlap-threshold", type=float, default=None,
+                    help="content-token containment threshold for --dedupe-mode overlap")
+    ap.add_argument("--dedupe-embed-threshold", type=float, default=None,
+                    help="cosine threshold for --dedupe-mode embed")
     # Research-grade evaluation options (no extra LLM calls).
+    ap.add_argument("--bertscore", action="store_true", default=False,
+                    help="compute optional BERTScore P/R/F1 (x100) if bert-score is installed")
+    ap.add_argument("--bertscore-model", default=None,
+                    help="optional BERTScore backbone model name (default: bert-score library default)")
     ap.add_argument("--annotations", type=str, default=None,
                     help="path to ground-truth annotation JSON (retrieval/factual/hallucination/updates)")
     ap.add_argument("--ks", type=str, default="1,3,5,10",

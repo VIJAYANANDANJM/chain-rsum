@@ -344,3 +344,97 @@ def knowledge_update_accuracy(updates: Sequence[Mapping]) -> dict:
         "accuracy": 100.0 * correct / total,
         "by_type": by_type,
     }
+
+
+# ----------------------------------------- semantic similarity (BERTScore)
+def bertscore_available() -> bool:
+    """Return True if the optional `bert-score` package is importable."""
+    try:
+        import bert_score  # noqa: F401
+        return True
+    except ImportError:
+        return False
+
+
+def score_bertscore(
+    preds: Sequence[str | None],
+    refs: Sequence[str | None],
+    *,
+    lang: str = "en",
+    model_type: str | None = None,
+    scorer=None,
+) -> dict:
+    """Optional BERTScore P/R/F1 (scaled x100 to match Token F1 and BLEU).
+
+    Gracefully returns `available=False` with N/A (`None`) values if `bert-score`
+    is not installed. Pairs with `ref is None` are excluded and receive `None`
+    in the aligned per-sample lists. `scorer` allows offline unit-test injection.
+    """
+    if len(preds) != len(refs):
+        raise ValueError(f"preds and refs differ in length ({len(preds)} vs {len(refs)})")
+    valid_idx = [i for i, r in enumerate(refs) if r is not None]
+    n_total = len(preds)
+    empty_list: list[float | None] = [None] * n_total
+    if not valid_idx:
+        return {
+            "available": scorer is not None or bertscore_available(),
+            "n": 0,
+            "model_type": model_type,
+            "mean_precision": None,
+            "mean_recall": None,
+            "mean_f1": None,
+            "precision": empty_list,
+            "recall": list(empty_list),
+            "f1": list(empty_list),
+            "na_reason": "no reference answers available",
+        }
+
+    if scorer is None:
+        try:
+            from bert_score import score as _bs_score
+        except ImportError:
+            return {
+                "available": False,
+                "n": 0,
+                "model_type": model_type,
+                "mean_precision": None,
+                "mean_recall": None,
+                "mean_f1": None,
+                "precision": empty_list,
+                "recall": list(empty_list),
+                "f1": list(empty_list),
+                "na_reason": "bert-score package not installed",
+            }
+        kw: dict = {"lang": lang, "verbose": False}
+        if model_type:
+            kw["model_type"] = model_type
+        scorer = lambda ps, rs: _bs_score(ps, rs, **kw)  # noqa: E731
+
+    ps = ["" if preds[i] is None else str(preds[i]) for i in valid_idx]
+    rs = [str(refs[i]) for i in valid_idx]
+    p_t, r_t, f_t = scorer(ps, rs)
+    p_vals = [float(x) * 100.0 for x in (p_t.tolist() if hasattr(p_t, "tolist") else p_t)]
+    r_vals = [float(x) * 100.0 for x in (r_t.tolist() if hasattr(r_t, "tolist") else r_t)]
+    f_vals = [float(x) * 100.0 for x in (f_t.tolist() if hasattr(f_t, "tolist") else f_t)]
+
+    aligned_p: list[float | None] = [None] * n_total
+    aligned_r: list[float | None] = [None] * n_total
+    aligned_f: list[float | None] = [None] * n_total
+    for idx, pv, rv, fv in zip(valid_idx, p_vals, r_vals, f_vals):
+        aligned_p[idx] = pv
+        aligned_r[idx] = rv
+        aligned_f[idx] = fv
+
+    nv = len(valid_idx)
+    return {
+        "available": True,
+        "n": nv,
+        "model_type": model_type or "default",
+        "mean_precision": sum(p_vals) / nv,
+        "mean_recall": sum(r_vals) / nv,
+        "mean_f1": sum(f_vals) / nv,
+        "precision": aligned_p,
+        "recall": aligned_r,
+        "f1": aligned_f,
+        "na_reason": None,
+    }

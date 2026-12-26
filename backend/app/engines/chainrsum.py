@@ -47,10 +47,16 @@ class ChainRsumEngine(MemoryEngine):
     # ---- read path (R1-R10) ---------------------------------------------
     def read(self, query: str, context: list[Turn], trace: Trace) -> Retrieval:
         res = search(query, self.store, self.llm, self.embedder, self.cfg, trace,
-                     db=self.log_db, run_id=self.run_id)
+                     db=self.log_db, run_id=self.run_id, context=context)
         if self.cfg.dedupe:
-            items, removed = dedupe(res.nodes)
-            trace.emit("dedupe", removed_sentences=removed,
+            items, removed = dedupe(
+                res.nodes,
+                mode=self.cfg.dedupe_mode,
+                overlap_threshold=self.cfg.dedupe_overlap_threshold,
+                embedder=self.embedder,
+                embed_threshold=self.cfg.dedupe_embed_threshold,
+            )
+            trace.emit("dedupe", mode=self.cfg.dedupe_mode, removed_sentences=removed,
                        dropped=[n.node_id for n in res.nodes if n.node_id not in {x.node_id for x, _ in items}])
         else:
             items = [(n, n.text) for n in res.nodes]

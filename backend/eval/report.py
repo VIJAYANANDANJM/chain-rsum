@@ -28,6 +28,7 @@ from .metrics import (
     ndcg_at_k,
     recall_at_k,
     reciprocal_rank,
+    score_bertscore,
     score_pairs,
     score_retrieval,
 )
@@ -71,6 +72,9 @@ def _per_sample_metric_maps(
     *,
     annotations: AnnotationBundle | None,
     ks: Sequence[int],
+    compute_bertscore: bool = False,
+    bertscore_model: str | None = None,
+    bertscore_scorer=None,
 ) -> tuple[dict[str, dict[str, dict]], dict[str, dict]]:
     """Compute per-engine aggregated metrics AND aligned per-sample maps for stats."""
     ret_map = annotations.retrieval_map() if annotations else {}
@@ -87,7 +91,8 @@ def _per_sample_metric_maps(
         err_rows = [r for r in rs if "error" in r]
         sm: dict[str, dict] = {
             "f1": {}, "bleu1": {}, "bleu2": {},
-            "memory_tokens": {}, "llm_calls": {}, "prompt_tokens": {},
+            "bertscore_f1": {},
+            "memory_tokens": {}, "zero_memory": {}, "llm_calls": {}, "prompt_tokens": {},
             "mrr": {}, "hallucination_rate": {},
             "factual_precision": {}, "factual_recall": {}, "factual_f1": {},
             "knowledge_update_accuracy": {},
@@ -110,9 +115,37 @@ def _per_sample_metric_maps(
                 sm["bleu1"][key] = 100.0 * bleu(pred, ref, 1)
                 sm["bleu2"][key] = 100.0 * bleu(pred, ref, 2)
             sm["memory_tokens"][key] = float(r.get("memory_tokens", 0))
+            sm["zero_memory"][key] = 100.0 if float(r.get("memory_tokens", 0)) == 0 else 0.0
             usage = r.get("usage") or {}
             sm["llm_calls"][key] = float(usage.get("total_calls", 0))
             sm["prompt_tokens"][key] = float(usage.get("prompt_tokens", 0))
+
+        # Optional BERTScore (matches base paper Table 3; gracefully N/A if unavailable).
+        if compute_bertscore or bertscore_scorer is not None:
+            bs = score_bertscore(
+                [r.get("prediction") for r in ok_rows],
+                [r.get("reference") for r in ok_rows],
+                model_type=bertscore_model,
+                scorer=bertscore_scorer,
+            )
+            bs_agg = {
+                "available": bs["available"],
+                "n": bs["n"],
+                "model_type": bs["model_type"],
+                "precision": bs["mean_precision"],
+                "recall": bs["mean_recall"],
+                "f1": bs["mean_f1"],
+                "na_reason": bs["na_reason"],
+            }
+            for r, fv in zip(ok_rows, bs["f1"]):
+                if fv is not None:
+                    sm["bertscore_f1"][(r["dialog_id"], r["turn_idx"])] = fv
+        else:
+            bs_agg = {
+                "available": False, "n": 0, "model_type": None,
+                "precision": None, "recall": None, "f1": None,
+                "na_reason": "not requested (pass --bertscore)",
+            }
 
         # Retrieval metrics (only on engines matching annotation granularity).
         ret_ranked: list[list[str]] = []
@@ -242,6 +275,7 @@ def _per_sample_metric_maps(
         }
 
         n_ok = len(ok_rows)
+        zero_mem_turns = sum(1 for r in ok_rows if float(r.get("memory_tokens", 0)) == 0)
         stops = Counter(
             r["trace_summary"]["stop_reason"]
             for r in ok_rows
@@ -257,6 +291,7 @@ def _per_sample_metric_maps(
             "f1": aq_pairs.get("f1"),
             "bleu1": aq_pairs.get("bleu1"),
             "bleu2": aq_pairs.get("bleu2"),
+            "bertscore": bs_agg,
             "avg_pred_words": aq_pairs.get("avg_pred_words"),
             "avg_ref_words": aq_pairs.get("avg_ref_words"),
             "retrieval": ret_agg,
@@ -264,6 +299,8 @@ def _per_sample_metric_maps(
             "hallucination": hal_agg,
             "knowledge_updates": upd_agg,
             "avg_memory_tokens": (sum(r["memory_tokens"] for r in ok_rows) / n_ok) if n_ok else None,
+            "zero_memory_turns": zero_mem_turns,
+            "zero_memory_rate": (100.0 * zero_mem_turns / n_ok) if n_ok else None,
             "avg_llm_calls_per_reply": (
                 sum((r.get("usage") or {}).get("total_calls", 0) for r in ok_rows) / n_ok
             ) if n_ok else None,
@@ -308,6 +345,7 @@ def compute_stats_vs_baseline(
         ("f1", False),
         ("bleu1", False),
         ("bleu2", False),
+        ("bertscore_f1", False),
         *((f"recall@{k}", False) for k in ks_clean),
         ("mrr", False),
         *((f"ndcg@{k}", False) for k in ks_clean),
@@ -317,6 +355,7 @@ def compute_stats_vs_baseline(
         ("hallucination_rate", True),
         ("knowledge_update_accuracy", False),
         ("memory_tokens", True),
+        ("zero_memory", False),
         ("llm_calls", True),
         ("prompt_tokens", True),
     ]
@@ -360,6 +399,9 @@ def evaluate_run(
     n_boot: int = 10_000,
     seed: int = 42,
     meta: dict | None = None,
+    compute_bertscore: bool = False,
+    bertscore_model: str | None = None,
+    bertscore_scorer=None,
 ) -> dict:
     """Produce a complete research-grade evaluation report dict."""
     ks_clean = tuple(sorted({int(k) for k in ks if int(k) > 0}))
@@ -372,7 +414,12 @@ def evaluate_run(
         mem_by_engine[m["engine"]].append(m)
 
     sample_scores, engines = _per_sample_metric_maps(
-        rows_by_engine, annotations=annotations, ks=ks_clean,
+        rows_by_engine,
+        annotations=annotations,
+        ks=ks_clean,
+        compute_bertscore=compute_bertscore,
+        bertscore_model=bertscore_model,
+        bertscore_scorer=bertscore_scorer,
     )
     for eng, ms in mem_by_engine.items():
         if eng not in engines or not ms:
@@ -450,6 +497,14 @@ def render_markdown_report(report: dict) -> str:
     add_row("Answer quality", "Token F1 (↑)", lambda m: _fmt_with_n(m["f1"], m["n_answer_quality"], m["n"]))
     add_row("Answer quality", "BLEU-1 (↑)", lambda m: _fmt_with_n(m["bleu1"], m["n_answer_quality"], m["n"]))
     add_row("Answer quality", "BLEU-2 (↑)", lambda m: _fmt_with_n(m["bleu2"], m["n_answer_quality"], m["n"]))
+    add_row(
+        "Answer quality", "BERTScore F1 (↑)",
+        lambda m: _fmt_with_n(
+            (m.get("bertscore") or {}).get("f1"),
+            (m.get("bertscore") or {}).get("n"),
+            m["n"],
+        ),
+    )
 
     for k in ks:
         add_row(
@@ -494,8 +549,11 @@ def render_markdown_report(report: dict) -> str:
     )
 
     add_row("Efficiency", "Avg Memory Tokens (↓)", lambda m: _fmt_num(m["avg_memory_tokens"], 1))
+    add_row("Efficiency", "% Zero-Memory Turns (↑)", lambda m: _fmt_num(m.get("zero_memory_rate"), 1, "%"))
     add_row("Efficiency", "Avg LLM Calls / Reply (↓)", lambda m: _fmt_num(m["avg_llm_calls_per_reply"], 2))
     add_row("Efficiency", "Avg Prompt Tokens / Reply (↓)", lambda m: _fmt_num(m["avg_prompt_tokens_per_reply"], 1))
+    add_row("Efficiency", "Avg Write Calls / Dialog (↓)", lambda m: _fmt_num(m.get("avg_write_calls_per_dialog"), 1))
+    add_row("Efficiency", "Avg Write Tokens / Dialog (↓)", lambda m: _fmt_num(m.get("avg_write_tokens_per_dialog"), 0))
 
     add_row("Descriptive", "Avg Prediction Words", lambda m: _fmt_num(m["avg_pred_words"], 1))
     add_row("Descriptive", "Avg Reference Words", lambda m: _fmt_num(m["avg_ref_words"], 1))
@@ -542,12 +600,14 @@ def render_markdown_report(report: dict) -> str:
     for eng in eng_names:
         m = engines[eng]
         for sec, label in (
+            ("bertscore", "BERTScore"),
             ("retrieval", "Retrieval"),
             ("factual", "Factual"),
             ("hallucination", "Hallucination"),
             ("knowledge_updates", "Knowledge Update"),
         ):
-            reason = m[sec].get("na_reason")
+            sec_d = m.get(sec) or {}
+            reason = sec_d.get("na_reason")
             if reason:
                 na_notes.append(f"- `{eng}` {label}: `N/A` — {reason}")
     if na_notes:

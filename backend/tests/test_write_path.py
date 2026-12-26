@@ -331,3 +331,12 @@ def test_ungrounded_pm_omits_step5(store):
     write_session(S1, store, llm, KeywordEmbed(), ChainRsumConfig(grounded_pm=False))
     pm = [p for p in llm.inner.prompts if "ONE category: Health." in p][0]
     assert "do not add details" not in pm
+
+
+def test_speaker_separation_instructions_present_in_pm_and_pcat(store):
+    llm = CachedLLM(ScriptedLLM([pcat(("Health", "eats meat daily"))]), db=None)
+    write_session(S1, store, llm, KeywordEmbed(), ChainRsumConfig())
+    pcat_prompt = [p for p in llm.inner.prompts if "memory manager" in p][0]
+    pm_prompt = [p for p in llm.inner.prompts if "ONE category: Health." in p][0]
+    assert 'never assign an assistant action' in pcat_prompt.lower()
+    assert 'always separate speakers into labeled "user:" and "bot:" sections' in pm_prompt.lower()

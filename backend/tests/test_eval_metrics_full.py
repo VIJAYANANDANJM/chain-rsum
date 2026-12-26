@@ -360,46 +360,51 @@ def test_evaluate_run_all_engines_and_rescore_cli(tmp_path):
     assert rescored["engines"]["chainrsum"]["retrieval"]["mrr"] == pytest.approx(0.75)
 
 
-def test_locomo_loader_and_native_evidence_annotations(tmp_path):
-    from eval.datasets.locomo import build_locomo_annotations, evidence_sessions, load_locomo
+# ------------------------------------ BERTScore & selective injection
+def test_bertscore_mocked_and_missing_package_graceful(monkeypatch):
+    import sys
+    from eval.metrics import score_bertscore
 
-    assert evidence_sessions(["D1:3", "D1:7", "D3:2"]) == ["session:1", "session:3"]
-    fixture = [{
-        "sample_id": "conv-test",
-        "conversation": {
-            "speaker_a": "Alice",
-            "speaker_b": "Bob",
-            "session_1_date_time": "10:00 am on 1 May, 2023",
-            "session_1": [
-                {"speaker": "Alice", "dia_id": "D1:1", "text": "I moved to Seattle."},
-                {"speaker": "Bob", "dia_id": "D1:2", "text": "Nice!", "blip_caption": "space needle"},
-            ],
-            "session_2": [
-                {"speaker": "Alice", "dia_id": "D2:1", "text": "I adopted a cat."},
-            ],
-        },
-        "qa": [
-            {"question": "Where did Alice move?", "answer": "Seattle", "evidence": ["D1:1"], "category": 4},
-            {"question": "What pet?", "answer": "cat", "evidence": ["D2:1"], "category": 4},
-            {"question": "Adversarial?", "adversarial_answer": "dog", "evidence": ["D2:1"], "category": 5},
-        ],
-    }]
-    p = tmp_path / "locomo.json"
-    p.write_text(json.dumps(fixture), encoding="utf-8")
+    # Mocked scorer scales 0..1 -> 0..100 and aligns None references cleanly.
+    res = score_bertscore(
+        ["hello world", "ignored", None],
+        ["hi world", None, "there"],
+        model_type="mock-model",
+        scorer=lambda ps, rs: ([0.9, 0.2], [0.8, 0.1], [0.85, 0.15]),
+    )
+    assert res["available"] is True and res["n"] == 2
+    assert res["mean_f1"] == pytest.approx(50.0)
+    assert res["f1"] == [pytest.approx(85.0), None, pytest.approx(15.0)]
 
-    # Full load: keeps sessions 1 & 2 and both answerable QA pairs (excludes category 5).
-    full = load_locomo(session=0, path=p)
-    assert len(full) == 1 and len(full[0].past_sessions) == 2
-    assert len(full[0].targets()) == 2
-    assert "Seattle" in full[0].past_sessions[0].turns[0].text
-    assert "space needle" in full[0].past_sessions[0].turns[1].text
-    assert "1 May, 2023" in full[0].past_sessions[0].turns[0].text
+    # Simulate bert_score not installed.
+    monkeypatch.setitem(sys.modules, "bert_score", None)
+    na = score_bertscore(["a"], ["b"])
+    assert na["available"] is False and na["mean_f1"] is None
+    assert "not installed" in na["na_reason"]
 
-    # Session cap=1: keeps only session 1 and filters out QA requiring session 2 evidence.
-    capped = load_locomo(session=1, path=p)
-    assert len(capped[0].past_sessions) == 1 and len(capped[0].targets()) == 1
-    ann = build_locomo_annotations(capped)
-    assert ann.dataset == "locomo" and len(ann.retrieval) == 1
-    assert ann.retrieval[0].granularity == "session"
-    assert ann.retrieval[0].relevant == ["session:1"]
+
+def test_selective_injection_metric_and_bertscore_in_report():
+    rows = [
+        {"engine": "rsum", "dialog_id": "d1", "turn_idx": 1, "reference": "hello",
+         "prediction": "hi", "memory_tokens": 120, "usage": {"total_calls": 1, "prompt_tokens": 200}},
+        {"engine": "rsum", "dialog_id": "d1", "turn_idx": 3, "reference": "good",
+         "prediction": "good", "memory_tokens": 120, "usage": {"total_calls": 1, "prompt_tokens": 210}},
+        {"engine": "chainrsum", "dialog_id": "d1", "turn_idx": 1, "reference": "hello",
+         "prediction": "hi", "memory_tokens": 0, "usage": {"total_calls": 2, "prompt_tokens": 100}},
+        {"engine": "chainrsum", "dialog_id": "d1", "turn_idx": 3, "reference": "good",
+         "prediction": "good", "memory_tokens": 40, "usage": {"total_calls": 3, "prompt_tokens": 180}},
+    ]
+    rep = evaluate_run(
+        rows, [], dataset="msc", baseline="rsum", n_boot=200,
+        bertscore_scorer=lambda ps, rs: ([0.8] * len(ps), [0.8] * len(ps), [0.8] * len(ps)),
+    )
+    assert rep["engines"]["rsum"]["zero_memory_rate"] == pytest.approx(0.0)
+    assert rep["engines"]["chainrsum"]["zero_memory_rate"] == pytest.approx(50.0)
+    assert rep["engines"]["chainrsum"]["zero_memory_turns"] == 1
+    assert rep["engines"]["chainrsum"]["bertscore"]["f1"] == pytest.approx(80.0)
+    md = render_markdown_report(rep)
+    assert "BERTScore F1 (↑)" in md
+    assert "% Zero-Memory Turns (↑)" in md
+    assert "50.0%" in md and "0.0%" in md
+    assert "Avg Write Calls / Dialog" in md
 

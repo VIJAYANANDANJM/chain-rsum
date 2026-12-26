@@ -412,3 +412,99 @@ def test_cosine_dimension_mismatch_raises_clear_error():
     from app.llm.base import cosine
     with pytest.raises(ValueError, match="Embedding dimension mismatch"):
         cosine(np.ones(4, dtype=np.float32), np.ones(3, dtype=np.float32))
+
+
+# ------------------------------------ Phase 1 fixes: P_sel context & dedupe
+def test_psel_receives_recent_dialogue_context_and_logs_it(tmp_path):
+    db = Database(tmp_path / "psel.db")
+    judge = JudgeLLM(sel={QB: ["Work"]})
+    ctx = [
+        Turn(USER, "How is your new job going?"),
+        Turn(ASSISTANT, "Busy, mostly programming."),
+        Turn(USER, "Nice! I still work at the bank."),
+        Turn(USER, QB),
+    ]
+    res, _, _ = run(QB, judge=judge, db=db)
+    assert res.categories == ["Work"]
+    assert "[Recent dialogue] (none)" in judge.prompts[0]
+
+    judge2 = JudgeLLM(sel={QB: ["Work"]})
+    tr = Trace()
+    search(QB, make_store(), CachedLLM(judge2, db=None), VecEmbed(), SPEC, tr, db=db, context=ctx)
+    assert "[Recent dialogue] User: How is your new job going?" in judge2.prompts[0]
+    assert "Assistant: Busy, mostly programming." in judge2.prompts[0]
+    assert "User: Nice! I still work at the bank." in judge2.prompts[0]
+    assert "[User message] " + QB in judge2.prompts[0]
+    rows = db.query_all("SELECT input_json FROM judge_log WHERE prompt_name='P_sel' ORDER BY id")
+    assert "Nice! I still work at the bank." in json.loads(rows[-1]["input_json"])["recent_dialogue"]
+
+
+def test_dedupe_overlap_mode_removes_paraphrases_but_keeps_speaker_and_negation():
+    old = Node("Fitness", 1, 1,
+               "User: Enjoys lifting weights at gym regularly.\n"
+               "User: Eats meat daily.\n"
+               "Bot: Enjoys lifting weights at gym regularly.")
+    new = Node("Fitness", 2, 2,
+               "User: Enjoys lifting weights regularly at the gym and prefers solo workouts.\n"
+               "User: Does not eat meat daily.\n"
+               "Bot: Joined a 24 hour gym.")
+    items, removed = dedupe([old, new], mode="overlap", overlap_threshold=0.70)
+    assert removed == 1  # only the User lifting-weights paraphrase is removed
+    by_id = {n.node_id: t for n, t in items}
+    assert "User: Eats meat daily." in by_id["Fitness#1"]
+    assert "Bot: Enjoys lifting weights at gym regularly." in by_id["Fitness#1"]
+    assert "lifting weights" not in by_id["Fitness#1"].split("Bot:")[0]
+
+
+def test_dedupe_embed_mode_removes_semantic_repeat_and_respects_speaker_tag():
+    class FakeSentEmbed:
+        provider, model = "fake", "sent"
+
+        def embed(self, texts):
+            vecs = []
+            for t in texts:
+                low = t.lower()
+                if "workout" in low or "lifting" in low:
+                    vecs.append([1.0, 0.0])
+                else:
+                    vecs.append([0.0, 1.0])
+            return np.asarray(vecs, dtype=np.float32)
+
+    old = Node("Fitness", 1, 1, "User: Likes lifting weights. Bot: Likes lifting weights.")
+    new = Node("Fitness", 2, 2, "User: Prefers workout routines.")
+    items, removed = dedupe([old, new], mode="embed", embedder=FakeSentEmbed(), embed_threshold=0.85)
+    assert removed == 1
+    by_id = {n.node_id: t for n, t in items}
+    assert by_id["Fitness#1"] == "Bot: Likes lifting weights."
+
+
+def test_dedupe_preserves_speaker_prefix_when_first_sentence_dropped():
+    old = Node("Fitness", 1, 1, "User: Goes to gym. Prefers solo workouts.\nBot: Signed up today.")
+    new = Node("Fitness", 2, 2, "User: Goes to gym.")
+    items, removed = dedupe([old, new], mode="exact")
+    assert removed == 1
+    by_id = {n.node_id: t for n, t in items}
+    assert by_id["Fitness#1"] == "User: Prefers solo workouts. Bot: Signed up today."
+
+
+def test_dedupe_invalid_mode_and_none_embedder():
+    n = Node("A", 1, 1, "Hello.")
+    with pytest.raises(ValueError, match="unknown dedupe mode"):
+        dedupe([n], mode="bogus")
+    items, removed = dedupe([n], mode="embed", embedder=None)
+    assert removed == 0 and len(items) == 1
+
+
+def test_pr_prompt_preserves_assistant_role_and_grounding_when_memory_is_none():
+    ctx = [
+        Turn(ASSISTANT, "Hello, sir, I'm calling from the administrative welfare center."),
+        Turn(USER, "Yes,"),
+    ]
+    p = build_prompt("none", ctx)
+    assert "You are the Assistant" in p
+    assert 'if memory is "none"' in p
+    assert "Do NOT invent" in p
+    assert "Never switch roles or speak as the User" in p
+    assert "[Retrieved memory, in order] none" in p
+    assert "Assistant: Hello, sir, I'm calling from the administrative welfare center." in p
+    assert "[User query] Yes," in p
