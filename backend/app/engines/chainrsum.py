@@ -47,7 +47,7 @@ class ChainRsumEngine(MemoryEngine):
     # ---- read path (R1-R10) ---------------------------------------------
     def read(self, query: str, context: list[Turn], trace: Trace) -> Retrieval:
         res = search(query, self.store, self.llm, self.embedder, self.cfg, trace,
-                     db=self.log_db, run_id=self.run_id)
+                     db=self.log_db, run_id=self.run_id, context=context)
         if self.cfg.dedupe:
             items, removed = dedupe(
                 res.nodes,

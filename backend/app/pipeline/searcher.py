@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from ..dialogue import USER, Turn, render_turns
 from ..llm.base import cosine
 from ..memory.models import Node
 from ..memory.store import MemoryStore
@@ -42,8 +43,17 @@ def _frontier(store: MemoryStore, nodes: list[Node], direction: str) -> list[Nod
     return out
 
 
+def _recent_dialogue(context: list[Turn] | None, query: str, max_turns: int = 3) -> str:
+    """Return the last `max_turns` turns preceding the current user query."""
+    if not context:
+        return ""
+    prior = context[:-1] if (context[-1].speaker == USER and context[-1].text == query) else list(context)
+    return render_turns(prior[-max_turns:]) if prior else ""
+
+
 def search(query: str, store: MemoryStore, llm, embedder, cfg: ChainRsumConfig,
-           trace: Trace, db=None, run_id: str | None = None) -> SearchResult:
+           trace: Trace, db=None, run_id: str | None = None,
+           context: list[Turn] | None = None) -> SearchResult:
     chains = store.chains()
     # Only active (leaf) categories are selectable; split parents remain reachable as
     # history through the tree-aware neighbours used by expansion (D4).
@@ -69,7 +79,9 @@ def search(query: str, store: MemoryStore, llm, embedder, cfg: ChainRsumConfig,
                    note="memory is empty")
         trace.emit("stop_reason", reason="no_memory")
         return SearchResult([], "no_memory")
-    selected, res = select_categories(llm, db, query, cats, run_id, store.profile)
+    recent = _recent_dialogue(context, query, max_turns=3)
+    selected, res = select_categories(llm, db, query, cats, run_id, store.profile,
+                                      recent_dialogue=recent)
     trace.emit("categories_selected", categories=selected, available=[c.name for c in cats],
                parse_ok=res.ok)
     cached_q = None

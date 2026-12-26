@@ -1,5 +1,9 @@
-Given the user's message and the memory categories below, list the categories that contain
-information needed to answer. Return [] if no stored memory is needed.
+Given the user's message, the recent dialogue context, and the memory categories below,
+list the categories that contain information needed to answer. Use [Recent dialogue] to
+resolve follow-ups, pronouns, or ongoing topics (for example, continuing to talk about a
+gym or fitness routine). Return [] only if no stored memory is needed (such as greetings or
+unrelated small talk).
 [Categories] ${categories}
+[Recent dialogue] ${dialogue}
 [User message] ${query}
 Output: JSON list of category names.
