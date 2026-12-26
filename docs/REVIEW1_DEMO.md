@@ -77,7 +77,7 @@ On the earlier pre-D2 live check, asking **A** *"What should I cook tonight?"* c
 | γ calibration (Gemini embeddings) | spec's γ = 0.5 → 50% of category pairs judged correctly; tuned γ = 0.64 → 88% |
 | Pilot benchmark, MSC session 5, 9 dialogs, `gpt-oss-120b` *(local run; `data/` is git-ignored)* | Rsum F1 9.29 (95% CI 7.41–11.06) vs context-only 8.42 (6.69–10.38); the difference is **not significant** at this size |
 | Why F1 is lower than the paper's 20.48 | the model writes ~200-word replies vs ~24-word human references; the paper used gpt-3.5 |
-| Free-tier constraint | Groq allows ~200k tokens/day per model, so full benchmarks are scheduled for Phase 7 with a quota plan |
+| Free-tier constraint | Groq free tier enforces a rolling **100 requests/day (RPD)** cap per model; larger runs use `openai_compat` (e.g. Kaggle vLLM `Qwen/Qwen2.5-14B-Instruct-AWQ`, see `.env.example`) |
 
 ---
 

@@ -110,16 +110,16 @@ Ready when you see `Local: http://localhost:5173/`. The first start can take abo
    - The **Retrieval trace** and **Chains** tabs on the right show how ChainRsum searched its memory.
    - **End session** writes the current chat to memory; **Next session** starts a new one.
 
-> **Update (D2 + D3 + Phase A fixes implemented):** `docs/design/2026-12-02_retrieval-and-hierarchy-update.md`
+> **Update (D2 + D3 + Phase A + Review 1 fixes implemented):** `docs/design/2026-12-02_retrieval-and-hierarchy-update.md`
 > fixes D2 (**top-2 similar ∪ newest**) and D3 (`P_m.txt` step-5 grounding line *"do not add details"*) are
-> implemented in code, along with Phase A hardening: safe write-cursor handling on failed `P_cat`/`P_m`,
-> orphan-category prevention, embedding-model mismatch checks, numeric cross-category `dedupe()`,
-> normalized `shared_with` linking (+ multi-category guidance in `P_cat.txt`), `K`-cap retry-once enforcement,
-> the 6-session stress preset, eval runner chunking/trace summaries/hyperparameter overrides, and an expanded
-> 76-pair `calibrate_gamma.py` script (`--quick` for the original 24 pairs, `--save-json` for saved logs).
-> The older single-anchor behavior stays available as `chainrsum:V9-SPEC`. Dynamic hierarchical categories (D4)
-> remain planned for Phase 4d. Live API verification (warming the cache for both presets and running the expanded
-> γ calibration) is still pending.
+> implemented in code, along with Phase A hardening and Review 1 pipeline/eval updates: speaker separation
+> (`P_m.txt`, `P_cat.txt`), recent dialogue context in `P_sel.txt`, zero-memory role/grounding rules in `P_r.txt`,
+> optional paraphrase-aware `--dedupe-mode overlap|embed`, optional `--bertscore`, `% Zero-Memory Turns` in
+> `report.md`, safe write-cursor handling, orphan-category prevention, embedding-model mismatch checks,
+> numeric cross-category `dedupe()`, normalized `shared_with` linking, `K`-cap retry-once enforcement, the
+> 6-session stress preset, and the expanded 76-pair `calibrate_gamma.py` script.
+> The older single-anchor behavior stays available as `chainrsum:V9-SPEC`. Dynamic hierarchical categories (D4),
+> LoCoMo, and cross-family LLM-as-a-Judge live on the `review2` branch.
 
 ### Stopping and resetting
 - Stop either server with **Ctrl + C** in its terminal.
@@ -131,7 +131,7 @@ Ready when you see `Local: http://localhost:5173/`. The first start can take abo
 |---|---|
 | Frontend shows "Could not reach the server" / login fails | Backend isn't running. Start terminal 1 and check http://127.0.0.1:8000/api/health |
 | `address already in use` / port 8000 or 5173 busy | Another copy is still running. Close it, or use other ports: backend `--port 8001`, then the frontend with `$env:CHAINRSUM_API="http://127.0.0.1:8001"; npm run dev -- --port 5174` (PowerShell) or `CHAINRSUM_API=http://127.0.0.1:8001 npm run dev -- --port 5174` (bash) |
-| Reply says the model reached its **daily free limit** | Groq allows ~200k tokens/day per model. Pick another model in the picker (e.g. another Groq model or `gemini-3.8-flash`) |
+| Reply says the model reached its **daily free limit** | Groq free tier enforces a rolling **100 requests/day (RPD)** cap per model (and token/min limits). Pick another model in the picker, or host `Qwen/Qwen2.5-14B-Instruct-AWQ` via `openai_compat` (see `.env.example`). |
 | Gemini model shows **unavailable** or 503 "high demand" | Some listed Gemini models don't work for new accounts, and the service is sometimes overloaded. Use a Groq model |
 | Memory notifications never appear | Embeddings need `GOOGLE_API_KEY` in `.env`. Check the backend terminal for errors |
 
