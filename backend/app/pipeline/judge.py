@@ -58,6 +58,7 @@ def render_nodes(nodes: list[Node]) -> str:
 
 
 def select_categories(llm, db, query: str, categories: list[Category], run_id=None, profile=None,
+                      recent_dialogue: str = "",
                       *, local_judge: DistilledJudge | None = None, embedder=None,
                       q_vec=None, conf_threshold: float = 0.55):
     """Returns (selected names in the store's spelling, JsonResult)."""
@@ -92,10 +93,12 @@ def select_categories(llm, db, query: str, categories: list[Category], run_id=No
                 out.append(n)
         return out
 
+    dialogue_text = recent_dialogue.strip() if recent_dialogue else "(none)"
     msgs = [{"role": "user", "content": render("P_sel", categories=render_categories(categories),
-                                                query=query)}]
+                                                dialogue=dialogue_text, query=query)}]
     res = judge_json(llm, db, prompt_name="P_sel", messages=msgs,
-                     inputs={"query": query, "categories": [c.name for c in categories]},
+                     inputs={"query": query, "recent_dialogue": recent_dialogue.strip(),
+                             "categories": [c.name for c in categories]},
                      validate=validate, fallback=[c.name for c in categories],
                      schema_hint='["Category", ...] or []', run_id=run_id, profile=profile,
                      json_mode=False)  # answer is an array; JSON mode rejects arrays

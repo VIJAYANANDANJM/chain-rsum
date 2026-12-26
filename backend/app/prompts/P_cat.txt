@@ -7,7 +7,11 @@ Follow these steps:
 3. Assign each fact to an EXISTING category if it fits. Propose a new category only if none fits.
    If one fact clearly belongs to two categories (for example, running to improve heart health),
    emit it once for each category using the exact same fact wording so those chains can be linked.
-4. Output a JSON array: [{"category": "...", "speaker": "user|bot", "fact": "..."}].
+4. Label speaker strictly from the turn prefix: facts stated about/by "User:" get
+   "speaker": "user", and facts stated about/by "Assistant:" get "speaker": "bot".
+   Never assign an Assistant action or trait to "user" (or vice versa), and replace vague
+   pronouns with the concrete noun from the dialogue (e.g., "a new gym" instead of "something").
+5. Output a JSON array: [{"category": "...", "speaker": "user|bot", "fact": "..."}].
 [Existing categories] ${categories}
 [Session] ${session}
 Output: [JSON]

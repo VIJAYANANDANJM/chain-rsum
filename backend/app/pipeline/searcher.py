@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from ..dialogue import USER, Turn, render_turns
 from ..llm.base import cosine
 from ..memory.models import Node
 from ..memory.store import MemoryStore
@@ -42,8 +43,17 @@ def _frontier(store: MemoryStore, nodes: list[Node], direction: str) -> list[Nod
     return out
 
 
+def _recent_dialogue(context: list[Turn] | None, query: str, max_turns: int = 3) -> str:
+    """Return the last `max_turns` turns preceding the current user query."""
+    if not context:
+        return ""
+    prior = context[:-1] if (context[-1].speaker == USER and context[-1].text == query) else list(context)
+    return render_turns(prior[-max_turns:]) if prior else ""
+
+
 def search(query: str, store: MemoryStore, llm, embedder, cfg: ChainRsumConfig,
-           trace: Trace, db=None, run_id: str | None = None, local_judge=None) -> SearchResult:
+           trace: Trace, db=None, run_id: str | None = None, local_judge=None,
+           context: list[Turn] | None = None) -> SearchResult:
     chains = store.chains()
     # Only active (leaf) categories are selectable; split parents remain reachable as
     # history through the tree-aware neighbours used by expansion (D4).
@@ -69,11 +79,11 @@ def search(query: str, store: MemoryStore, llm, embedder, cfg: ChainRsumConfig,
                    note="memory is empty")
         trace.emit("stop_reason", reason="no_memory")
         return SearchResult([], "no_memory")
-
     lj = local_judge if local_judge is not None else resolve_local_judge(cfg)
     if cfg.local_judge and lj is None:
         trace.emit("local_judge_unavailable", path=cfg.local_judge_path or "default")
 
+    recent = _recent_dialogue(context, query, max_turns=3)
     cached_q = None
     if lj is not None and lj.embed_model and lj.embed_model == getattr(embedder, "model", ""):
         store.check_embed_model(getattr(embedder, "model", ""))
@@ -81,6 +91,7 @@ def search(query: str, store: MemoryStore, llm, embedder, cfg: ChainRsumConfig,
 
     selected, res = select_categories(
         llm, db, query, cats, run_id, store.profile,
+        recent_dialogue=recent,
         local_judge=lj, embedder=embedder, q_vec=cached_q, conf_threshold=cfg.local_judge_conf,
     )
     sel_src = "local" if str(res.raw).startswith("local_judge") else "llm"

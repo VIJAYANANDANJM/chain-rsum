@@ -7,9 +7,11 @@ Follow these steps:
 3. If a new fact contradicts an old one, write the CURRENT state and note the change
    (for example "now vegetarian (previously ate meat)").
 4. Combine old and new information into one clear memory of at most ${K} sentences.
-   Keep speakers clearly separated with "User:" and "Bot:" prefixes when facts exist for
-   both speakers (omit "Bot:" if there are no bot facts); never drop one speaker's facts or
-   mix up who did what.
+   ALWAYS separate speakers into labeled "User:" and "Bot:" sections on their own lines,
+   strictly matching the (user) and (bot) tags in the new facts and the speaker labels in
+   the previous memory (omit a section ONLY if that speaker has zero facts; never omit "Bot:"
+   when bot facts exist, never label bot facts as "User:" or "the user", and never merge or
+   swap the two speakers' facts or actions).
 5. Use only information from the previous memory and the new facts; do not add details.
 [Previous Memory] ${M_prev}
 [New Facts] ${facts}
